@@ -2,6 +2,9 @@
 
 La versión de la app se ve en Preferencias, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
 
+## v76 · 29/11/2026
+- Icono propio para los pañuelos de papel: una caja con uno asomando (también «Kleenex» o «Clinex»).
+
 ## v75 · 27/11/2026
 - Al tocar un producto sugerido mientras escribes, se apunta y se borra lo que habías escrito; el campo sigue abierto para lo siguiente.
 
