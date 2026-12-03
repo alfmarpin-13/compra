@@ -2,6 +2,10 @@
 
 La versión de la app se ve en Preferencias, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
 
+## v77 · 03/12/2026
+- Los avisos con «Deshacer» se van antes: a los 3,5 s (antes 6 s).
+- Al tachar, la casilla con «Deshacer» pasa a «Comprado hoy» a los 2,5 s (antes 4,5 s).
+
 ## v76 · 29/11/2026
 - Icono propio para los pañuelos de papel: una caja con uno asomando (también «Kleenex» o «Clinex»).
 
