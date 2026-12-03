@@ -888,7 +888,7 @@ function toast(msg, undo, opts = {}) {
   render();
   clearTimeout(bandT);
   const n = bandN;
-  bandT = setTimeout(() => { if (S.band && S.band.n === n) { S.band = null; render(); } }, opts.ms || 6000);
+  bandT = setTimeout(() => { if (S.band && S.band.n === n) { S.band = null; render(); } }, opts.ms || 3500); // decisión de Alfonso: antes 6 s, se hacía largo
 }
 function runUndo() {
   const u = S.band && S.band.undo;
@@ -1018,7 +1018,7 @@ function addedToast(added) {
 }
 // Tachar en el sitio: la casilla se queda donde está, tachada y con «Deshacer», y a los pocos segundos
 // se recoge hacia «Comprado hoy». Se guarda al momento, así que no se pierde aunque se cierre la app.
-const TICK_MS = 4500;
+const TICK_MS = 2500; // casilla tachada con «Deshacer» antes de irse a «Comprado hoy» (antes 4,5 s)
 const ticking = new Map();
 // Lo recién devuelto a la lista se ve como pendiente hasta que la base de datos lo confirma (si no, durante un
 // instante salía «Comprado hoy» y la casilla se iba y volvía).

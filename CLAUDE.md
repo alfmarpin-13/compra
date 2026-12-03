@@ -95,7 +95,7 @@ Mismo diseño que el prototipo. Resumen:
 ### Animaciones
 - Las hojas no oscurecen el fondo (decisión de Alfonso: iOS no deja oscurecer la franja de la hora en la app instalada); se separan con sombra.
 - Fluidas al estilo iOS, con curvas de muelle: hojas que suben y bajan, menú que se despliega desde su botón, pantallas que entran y salen por la derecha, cambio de pestaña deslizado y elementos de la lista que se recolocan. Sin animaciones si el iPhone tiene activado «Reducir movimiento».
-- Avisos: pastilla compacta de una línea con «Deshacer» al lado.
+- Avisos: pastilla compacta de una línea con «Deshacer» al lado; se va sola a los 3,5 s (decisión de Alfonso; antes 6 s).
 - **Hojas:** se cierran también deslizándolas hacia abajo (desde el asa o la cabecera, o desde el contenido si está arriba del todo): siguen al dedo y, pasado ~1/4 o con un golpe rápido, se van; si no, vuelven con muelle.
 - **Fluidez (v54; no lo rompas):**
   - Las pantallas se apilan: con Opciones o el Historial abiertos, la Lista (y Opciones bajo el Historial) siguen montadas debajo (`.scr.behind`, quietas a −28 % y sin desenfoque). El gesto de volver mueve esa pantalla real; no se construye nada al empezar a arrastrar. Cada `.scr` tiene siempre su propia capa (`z-index:2`; la de debajo, 1): sin ella, una pantalla sin clase de animación (al volver con el gesto) pintaba su fondo debajo de la Lista y su contenido encima, y se veían las dos mezcladas.
@@ -121,7 +121,7 @@ El tipo se elige a mano al crear o editar la tienda (decisión de Alfonso, v61; 
 
 ### 5.2 Tachar
 - Tocar un artículo pendiente lo tacha: `checked = true`, `checkedAt = ahora`, `checkedBy = yo`.
-- **Se tacha en el sitio** (decisión de Alfonso): la casilla o fila se queda donde está, tachada, con una marca, **«Deshacer» dentro** y una barrita de tiempo; a los ~4,5 s se recoge hacia «Comprado hoy». Tocarla otra vez también deshace. Sin aviso abajo.
+- **Se tacha en el sitio** (decisión de Alfonso): la casilla o fila se queda donde está, tachada, con una marca, **«Deshacer» dentro** y una barrita de tiempo; a los ~2,5 s se recoge hacia «Comprado hoy» (decisión de Alfonso; antes 4,5 s). Tocarla otra vez también deshace. Sin aviso abajo.
 - Mientras se ve el «Deshacer», el artículo cuenta como pendiente en filtros y contadores; al deshacer (o al devolverlo desde «Comprado hoy») se ve como pendiente hasta que Firestore lo confirma (`pendVista()`), para que nada salte.
 - Tocar un artículo en «Comprado hoy» lo devuelve a pendiente, sin aviso.
 - Mantener pulsado (500 ms) abre su edición. En el ordenador, también con clic derecho o con un lápiz que aparece al pasar el ratón (solo en dispositivos con `hover`).
