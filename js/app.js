@@ -536,22 +536,38 @@ function vBand() {
   if (b.title) return `<div class="band solo cartel" data-key="band-${b.n}" role="status" data-act="closeBand"><span class="msg"><b>${esc(b.title)}</b>${esc(b.msg)}</span></div>`;
   return `<div class="band ${b.undo ? "" : "solo"}" data-key="band-${b.n}" role="status"><span class="msg" data-act="closeBand">${esc(b.msg)}</span>${b.undo ? `<button class="undo" data-act="undo">Deshacer</button>` : ""}</div>`;
 }
+/** Parecido de lo escrito con un nombre (0 = empieza igual; ≤ 0,34 cuenta como coincidencia). */
+const sugScore = (q, key) => { const t = singAll(key); return t.startsWith(q) ? 0 : (" " + t).includes(" " + q) ? 0.1 : lev(q, t.slice(0, q.length + 1)) / Math.max(q.length, 3); };
+/** Lo que ya está apuntado y coincide con lo que se escribe: en la Lista, lo pendiente; en la Despensa, sus productos.
+ *  Se enseña aparte («Ya en la lista») para no apuntarlo dos veces con otro nombre (decisión de Alfonso). */
+function yaApuntado() {
+  const q = singAll(norm(S.draft));
+  if (q.length < 2) return [];
+  const rows = curTab() === "pantry"
+    ? S.products.map((p) => ({ id: p.id, name: p.name, key: p.nameKey || nameKey(p.name) }))
+    : pendVista().map((i) => ({ id: i.id, name: i.name, key: nameKey(i.name) }));
+  return rows.map((r) => [sugScore(q, r.key), r]).filter(([d]) => d <= 0.34)
+    .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "es")).slice(0, 6).map((x) => x[1]);
+}
 function sugChoices() {
   const q = singAll(norm(S.draft));
   const due = dueList();
   if (!q) return due.slice(0, 8);
-  const score = (p) => { const t = singAll(p.nameKey); return t.startsWith(q) ? 0 : (" " + t).includes(" " + q) ? 0.1 : lev(q, t.slice(0, q.length + 1)) / Math.max(q.length, 3); };
+  const score = (p) => sugScore(q, p.nameKey);
   const ok = S.products.map((p) => [score(p), p]).filter(([d, p]) => d <= 0.34 && !pendingFor(p));
   const dueSet = new Set(due.map((p) => p.id));
   ok.sort((a, b) => (dueSet.has(b[1].id) - dueSet.has(a[1].id)) || a[0] - b[0] || a[1].name.localeCompare(b[1].name, "es"));
   return ok.map((x) => x[1]).slice(0, 8);
 }
 function vSug() {
-  if (curTab() === "pantry") return "";
+  const pantry = curTab() === "pantry";
+  const ya = yaApuntado();
+  const yaH = ya.length ? `<p class="from">${pantry ? "Ya en la despensa" : "Ya en la lista"}</p><div class="sug">${ya.map((r) => `<button class="chip sm ya" data-act="yaEsta" data-k="${esc(r.name)}">${ic("check", 14)}${esc(r.name)}</button>`).join("")}</div>` : "";
+  if (pantry) return yaH;
   const xs = sugChoices();
-  if (!xs.length) return "";
+  if (!xs.length) return yaH;
   const allDue = xs.every(isDue);
-  return `<p class="from">${!S.draft || allDue ? "Os toca reponer" : "De la despensa"}</p><div class="sug">${xs.map((p) => `<button class="chip sm" data-act="quick" data-k="${esc(p.id)}">${p.storeId ? slot(p.storeId) : ""}${esc(p.name)}</button>`).join("")}</div>`;
+  return yaH + `<p class="from">${!S.draft || allDue ? "Os toca reponer" : "De la despensa"}</p><div class="sug">${xs.map((p) => `<button class="chip sm" data-act="quick" data-k="${esc(p.id)}">${p.storeId ? slot(p.storeId) : ""}${esc(p.name)}</button>`).join("")}</div>`;
 }
 /** Barra de abajo: una sola pastilla que se convierte en el campo de escribir (sin cambiarse por otra barra)
  *  y el micro, que se queda siempre a la derecha. Escribiendo, dentro del campo solo hay una flecha para añadir. */
@@ -1527,6 +1543,16 @@ function act(a, el, e) {
     case "closeBand": S.band = null; return render();
     case "type": return openTyping();
     case "closeDraft": return closeTyping();
+    case "yaEsta": {
+      // Ya estaba: se dice y se borra lo escrito, para no apuntarlo otra vez.
+      S.draft = "";
+      const inp = root.querySelector("#draft"); if (inp) inp.value = "";
+      toast(`${k} ya está en ${curTab() === "pantry" ? "la despensa" : "la lista"}`);
+      const b = root.querySelector("#draftSubmit"); if (b) b.disabled = true;
+      const sg = root.querySelector("#sug"); if (sg) sg.innerHTML = vSug();
+      focusDraft();
+      return;
+    }
     case "quick": {
       const p = productById(k); if (!p) return;
       const added = addProductToList(p);

@@ -2,6 +2,9 @@
 
 La versión de la app se ve en Preferencias, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
 
+## v78 · 04/12/2026
+- Mientras escribes, lo que ya está apuntado y coincide sale arriba como «Ya en la lista» (en la Despensa, «Ya en la despensa»), con un check, aunque lo escribas con alguna falta. Así no se apunta dos veces con otro nombre. Si lo tocas, avisa y borra lo escrito.
+
 ## v77 · 03/12/2026
 - Los avisos con «Deshacer» se van antes: a los 3,5 s (antes 6 s).
 - Al tachar, la casilla con «Deshacer» pasa a «Comprado hoy» a los 2,5 s (antes 4,5 s).

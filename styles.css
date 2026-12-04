@@ -271,6 +271,9 @@ input[type="search"]::-webkit-search-cancel-button,input[type="search"]::-webkit
 /* Sugerencias: solo se desplazan en horizontal. El relleno de 6 px deja sitio a la zona táctil invisible de las pastillas (.chip::after), que si no sobresale y hace la fila desplazable en vertical */
 .dk-sug .sug{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;padding:6px 3px;margin:-4px -1px}
 .dk-sug .sug>*{flex:none}
+.dk-sug .chip.ya{background:color-mix(in srgb,var(--accent) 35%,var(--paper));border-color:transparent;color:var(--ink);gap:5px}
+:root[data-theme="dark"] .dk-sug .chip.ya{background:color-mix(in srgb,var(--accent) 18%,var(--paper))}
+.dk-sug .chip.ya svg{color:var(--primary)}
 .dk-sug .sug::-webkit-scrollbar{display:none}
 .dk-voice{flex:none;width:52px;height:52px;border-radius:26px;display:flex;align-items:center;gap:10px;padding:0 15px;background:var(--primary);color:var(--on-primary);font:700 14px/18px var(--fb);text-align:left;overflow:hidden;white-space:nowrap;transition:width .5s var(--spring),border-radius .5s var(--spring)}
 .dk-voice .mic{flex:none}
