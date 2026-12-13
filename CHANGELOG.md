@@ -2,6 +2,15 @@
 
 La versión de la app se ve en Opciones, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
 
+## v81 · 13/12/2026
+- Más fluida, sobre todo con la despensa llena: buscar, tachar, cambiar entre Lista y Despensa o apuntar desde la Despensa cuestan entre un 20 y un 75 % menos (medido con el procesador frenado 4× y 296 productos; la primera letra del buscador pasa de unos 370 a 260 ms).
+- La animación de recolocar ya no hace copias de lo que está fuera de la pantalla.
+- Ya no se repinta todo cada minuto: solo al cambiar el día, una vez por hora o al volver a la app.
+- Arrastrar entre Lista y Despensa mueve la página una vez por fotograma, como los demás gestos.
+- El gris de la tienda y de quién lo apuntó se lee mejor sobre las casillas y filas de color (contraste AA en todas las categorías, claro y oscuro).
+- Lo que queda tapado (la otra página o la pantalla de debajo) no se puede enfocar: las flechas del teclado del iPhone ya no saltan a un buscador oculto.
+- Los buscadores tienen una zona de toque de 44 px de alto sin cambiar su aspecto.
+
 ## v80 · 13/12/2026
 - El historial vuelve a tener sus 12 meses después de cerrar sesión y volver a entrar (antes se quedaba en unos 3 días, y «Os toca reponer» se quedaba casi vacío).
 - Al abrir el Historial mientras la app aún arranca, pone «Cargando…» en lugar de decir que está vacío.

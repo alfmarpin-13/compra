@@ -198,6 +198,9 @@ input[type="search"]::-webkit-search-cancel-button,input[type="search"]::-webkit
 /* Cada ficha lleva el color de su categoría, más claro (decisión de Alfonso, v70): casillas y filas. */
 .tile,.row,.prow.pcat{--cat:var(--cl);--mix:20%;background:color-mix(in srgb,var(--cat) var(--mix),var(--paper))}
 :root[data-theme="dark"] :is(.tile,.row,.prow.pcat){--cat:var(--cd);--mix:22%}
+/* Sobre ese fondo de color, el gris de la tienda y de quién lo apuntó no llegaba a 4,5:1 (v81): uno más fuerte. */
+.tile,.row,.prow.pcat{--muted:#4A564E}
+:root[data-theme="dark"] :is(.tile,.row,.prow.pcat){--muted:#BAC5BD}
 .pcard{overflow:hidden}
 .tile.fresh,.tile.unfresh{transition:background .6s ease,transform .12s}
 .tile:active{transform:scale(.96)}
@@ -397,6 +400,10 @@ button.mini-ck::after{content:"";position:absolute;inset:-12px}
 .srch input{flex:1;min-width:0;border:0;outline:none;background:none;font:500 16px/24px var(--fb);color:var(--ink)}
 .srch input::placeholder{color:var(--muted);opacity:1}
 .srch:focus-within{box-shadow:inset 0 0 0 1.5px var(--primary)}
+/* Zona táctil de 44 px sin cambiar el aspecto de la pastilla de 34 (v81). */
+.srch{position:relative}
+.srch::before{content:"";position:absolute;inset:-5px 0}
+.srch>input,.srch>.sclear{position:relative}
 .sclear{flex:none;display:grid;place-items:center;width:22px;height:22px;margin-right:-6px;border:0;border-radius:50%;background:var(--muted);color:var(--paper);cursor:pointer;position:relative}
 .sclear::after{content:"";position:absolute;inset:-11px}
 .cath.sec2{padding:14px 8px 8px 4px}
