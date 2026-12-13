@@ -2,6 +2,11 @@
 
 La versión de la app se ve en Opciones, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
 
+## v82 · 13/12/2026
+- Limpieza: fuera el menú de tres puntos y la hoja de Preferencias antiguos, los estilos de pestañas descartados, animaciones y variables sin uso (unas 120 líneas). El worker de voz usa la misma distancia de edición que el resto de la app.
+- La franja roja de error se quita al tocarla o sola a los 10 s.
+- El manifiesto lleva `id`, para que el iPhone y el ordenador reconozcan siempre la misma app instalada.
+
 ## v81 · 13/12/2026
 - Más fluida, sobre todo con la despensa llena: buscar, tachar, cambiar entre Lista y Despensa o apuntar desde la Despensa cuestan entre un 20 y un 75 % menos (medido con el procesador frenado 4× y 296 productos; la primera letra del buscador pasa de unos 370 a 260 ms).
 - La animación de recolocar ya no hace copias de lo que está fuera de la pantalla.

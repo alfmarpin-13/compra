@@ -55,8 +55,8 @@ const S = {
   view: "list", store: null, layouts: { list: LS.get("layout.list", LS.get("layout", "grid")), pantry: LS.get("layout.pantry", LS.get("layout", "grid")) }, theme: LS.get("theme", "system"), checkedOpen: false,
   stores: [], products: [], pending: [], today: [], history: [], historyLoaded: false,
   ready: { stores: false, products: false, pending: false },
-  capture: "idle", draft: "", partial: "",
-  sheet: null, menu: false, band: null, pantryQ: "", histQ: "", histSel: new Set(),
+  capture: "idle", draft: "",
+  sheet: null, band: null, pantryQ: "", histQ: "", histSel: new Set(),
   fresh: new Set(),
 };
 let sub = null;
@@ -206,7 +206,7 @@ function morphChildren(from, to) {
 const REDUCE = matchMedia("(prefers-reduced-motion: reduce)");
 const SPRING = "cubic-bezier(.32,.72,0,1)";
 // Capas que salen con animación en vez de desaparecer de golpe.
-const LEAVE = /^(sheet-|scrim$|menu$|mscrim$|band-|partial$|main$|history$|options$|login$)/;
+const LEAVE = /^(sheet-|scrim$|band-|partial$|main$|history$|options$|login$)/;
 function leave(n) {
   if (n.classList.contains("leaving")) return;
   const k = n.dataset.key || "";
@@ -287,6 +287,9 @@ function showFatal(msg) {
   let el = document.getElementById("fatal");
   if (!el) { el = document.createElement("div"); el.id = "fatal"; document.body.appendChild(el); }
   el.textContent = "Compra v" + APP_VERSION + " · " + msg;
+  // Se quita al tocarla o a los 10 s, para que no tape la cabecera para siempre (v82).
+  el.onclick = () => el.remove();
+  clearTimeout(showFatal.t); showFatal.t = setTimeout(() => el.remove(), 10000);
 }
 window.addEventListener("error", (e) => showFatal((e.message || "error") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "")));
 window.addEventListener("unhandledrejection", (e) => showFatal("Promesa: " + (e.reason && (e.reason.code || e.reason.message) || e.reason)));
@@ -333,7 +336,6 @@ function renderInner() {
     }).join("");
   }
   if (S.phase === "app") {
-    if (S.menu) h += vMenu();
     if (S.sheet) h += vSheet();
   }
   tpl.innerHTML = h;
@@ -446,18 +448,17 @@ function vLogin() {
 }
 
 // Estilo de las pestañas (opciones A, B y C para elegir).
-let TAB_STYLE = "tabs-a"; // elegida por Alfonso: la activa se abre y enseña su nombre
 function vHeader() {
   const list = curTab() !== "pantry";
   // Pestañas con icono: la cesta (logo) es la Lista y la estantería, la Despensa. La activa se abre y muestra su nombre.
-  return `<div class="hb"><div class="hb-t"><span class="htabs ${TAB_STYLE} ${render.view ? "lens-ready" : ""}" role="tablist" data-on="${list ? "list" : "pantry"}">
+  return `<div class="hb"><div class="hb-t"><span class="htabs tabs-a ${render.view ? "lens-ready" : ""}" role="tablist" data-on="${list ? "list" : "pantry"}">
       <span class="hlens" aria-hidden="true" style="${lensStyle(list)}"></span>
       <button class="htab ${list ? "on" : ""}" role="tab" aria-selected="${list}" aria-label="Lista" data-act="tabList"><span class="hti logo">${LOGO(28)}</span><span class="htl"><span>Lista</span></span></button>
       <button class="htab ${!list ? "on" : ""}" role="tab" aria-selected="${!list}" aria-label="Despensa" data-act="pantry"><span class="hti">${ic("shelving-unit", 22)}</span><span class="htl"><span>Despensa</span></span></button>
     </span></div>
     <div class="hb-r">
       <button class="ib sm" data-act="layout" aria-label="${vistaDe(curTab()) === "grid" ? "Ver como lista" : "Ver como casillas"}">${ic(vistaDe(curTab()) === "grid" ? "list" : "layout-grid", 20)}</button>
-      <button class="ib sm" data-act="menu" aria-label="Opciones" aria-expanded="${S.menu}">${ic("settings", 20)}</button>
+      <button class="ib sm" data-act="menu" aria-label="Opciones">${ic("settings", 20)}</button>
     </div></div>`;
 }
 // Iconos que se pueden elegir para una tienda.
@@ -648,18 +649,6 @@ function vOptions() {
    ${S.band ? vBand() : ""}
   </div>`;
 }
-function vMenu() {
-  return `<div class="mscrim" data-act="closeMenu" data-key="mscrim"></div><div class="menu" role="menu" data-key="menu">
-   <button role="menuitem" data-act="stores">${ic("store", 20)}Tiendas</button>
-   <button role="menuitem" data-act="pantry">${ic("shelving-unit", 20)}Despensa</button>
-   <button role="menuitem" data-act="review1">${ic("rotate-ccw", 20)}Repasar la despensa</button>
-   <button role="menuitem" data-act="history">${ic("history", 20)}Historial</button>
-   <hr>
-   <button role="menuitem" data-act="share">${ic("users", 20)}Compartida con ${esc(otherName())}</button>
-   <button role="menuitem" data-act="prefs">${ic("sliders-horizontal", 20)}Preferencias</button>
-   <button role="menuitem" data-act="logout">${ic("log-out", 20)}Cerrar sesión</button>
-   <p class="mver">Versión ${APP_VERSION}</p></div>`;
-}
 
 /* --- Despensa --- */
 /** La X para borrar la búsqueda: sale sola en cuanto hay algo escrito. */
@@ -730,7 +719,7 @@ function vHistory() {
 /* --- Hojas --- */
 function vSheet() {
   const s = S.sheet;
-  const inner = { review: shReview, command: shCommand, edit: shEdit, stores: shStores, prefs: shPrefs, one: shOne, share: shShare, pedit: shPEdit, sedit: shSEdit }[s.type](s);
+  const inner = { review: shReview, command: shCommand, edit: shEdit, stores: shStores, one: shOne, share: shShare, pedit: shPEdit, sedit: shSEdit }[s.type](s);
   return `<div class="scrim" data-act="closeSheet" data-key="scrim"></div><div class="sheet" role="dialog" aria-modal="true" data-key="sheet-${s.type}"><div class="handle"></div>${inner}</div>`;
 }
 function storeChip(id, selected, act, attrs = "") {
@@ -887,17 +876,6 @@ function shOne(s) {
      <p class="help">${esc(storeName(p.storeId))}</p>
    </div>
    <div class="btns"><button class="btn out tall" data-act="oneSkip">Saltar</button><button class="btn fill tall" data-act="oneAdd">Añadir</button></div>
-   </div>`;
-}
-function shPrefs() {
-  return `<div class="sbody">
-   <h2 class="stitle">Preferencias</h2>
-   <div><p class="labelsm" style="margin-bottom:8px">Modo</p><div class="wrap">${[["system", "Como el iPhone"], ["light", "Claro"], ["dark", "Oscuro"]].map(([k, l]) => `<button class="chip sm ${S.theme === k ? "on" : ""}" data-act="theme" data-k="${k}">${l}</button>`).join("")}</div></div>
-   <div class="rule"></div>
-   <div><p class="labelsm" style="font-size:14px;color:var(--ink);margin-bottom:12px">Cuenta</p>
-     <div class="acct"><span class="avatar">${esc(meName().charAt(0))}</span><div><b>${esc(meName())}</b><span>Sesión iniciada en este dispositivo</span></div></div></div>
-   <div class="btns"><button class="btn out" data-act="logout">${ic("log-out", 18)}Cerrar sesión</button></div>
-   <p class="version">Versión ${APP_VERSION} · ${APP_DATE}</p>
    </div>`;
 }
 function shPEdit(s) {
@@ -1178,7 +1156,7 @@ function closeTyping() {
   render();
 }
 function openTyping() {
-  S.capture = "typing"; S.band = null; S.menu = false;
+  S.capture = "typing"; S.band = null;
   render();
   focusDraft();
 }
@@ -1224,11 +1202,11 @@ async function toggleVoice() {
   if (!Voz.supported()) return toast("Este navegador no deja grabar audio.");
   if (S.capture === "typing") { const inp = root.querySelector("#draft"); S.capture = "idle"; S.draft = ""; root.style.height = ""; root.classList.remove("kb", "kb-draft"); vvLast = "-"; if (inp) inp.blur(); }
   const run = ++vozRun;
-  S.capture = "listening"; S.voiceReady = false; S.partial = ""; S.heard = false; S.band = null; S.sheet = null; S.menu = false;
+  S.capture = "listening"; S.voiceReady = false; S.band = null; S.sheet = null;
   S.vozDl = Voz.modelReady() ? null : S.vozDl ?? null;
   const started = Voz.startRecording({
     onReady: () => { if (run === vozRun) { S.voiceReady = true; renderPartial(); updateVoiceBtn(); } },
-    onSpeech: () => { if (run === vozRun) { S.heard = true; renderPartial(); } },
+    onSpeech: () => { if (run === vozRun) renderPartial(); },
     onLevel: (v) => { if (run === vozRun) vozSetLevel(v); },
     onAutoStop: (why) => { if (run === vozRun && S.capture === "listening") stopListening(why); },
   });
@@ -1282,11 +1260,11 @@ function cancelListening() {
   if (S.capture !== "listening" && S.capture !== "thinking") return;
   vozRun++;
   Voz.cancelRecording();
-  S.capture = "idle"; S.voiceReady = false; S.partial = "";
+  S.capture = "idle"; S.voiceReady = false;
   render();
 }
 function finishListening(text) {
-  S.capture = "idle"; S.partial = ""; S.voiceReady = false;
+  S.capture = "idle"; S.voiceReady = false;
   text = (text || "").trim();
   if (!text) { render(); toast("No te he oído bien. Prueba otra vez."); return; }
   if (S.view === "pantry") {
@@ -1310,7 +1288,6 @@ function openEdit(id) {
   const i = S.pending.find((x) => x.id === id) || S.today.find((x) => x.id === id);
   if (!i) return;
   S.sheet = { type: "edit", id, draft: { name: i.name, storeId: i.storeId ?? null, category: i.category } };
-  S.menu = false;
   render();
 }
 function saveEdit(sh) {
@@ -1443,7 +1420,7 @@ async function refreshHistory() {
 function openHistory() {
   S.backTo = S.view === "options" ? "options" : null;
   if (voiceOn()) cancelListening();
-  S.menu = false; S.band = null; S.view = "history"; S.histSel = new Set(); S.capture = "idle";
+  S.band = null; S.view = "history"; S.histSel = new Set(); S.capture = "idle";
   render();
   refreshHistory();
   if (!pruned) { pruned = true; DB.whenReady().then(DB.pruneHistory).then((ok) => { if (!ok) pruned = false; }); }
@@ -1542,14 +1519,13 @@ function act(a, el, e) {
   const sh = S.sheet;
   switch (a) {
     case "menu": if (S.capture === "typing") closeTyping(); S.band = null; S.view = "options"; return render();
-    case "closeMenu": S.menu = false; return render();
     case "layout": { const t = curTab() === "pantry" ? "pantry" : "list"; S.layouts[t] = S.layouts[t] === "grid" ? "list" : "grid"; LS.set("layout." + t, S.layouts[t]); return render(); }
     case "history": return openHistory();
-    case "pantry": S.menu = false; S.band = null; S.view = S.tab = "pantry"; return render();
+    case "pantry": S.band = null; S.view = S.tab = "pantry"; return render();
     case "tabList": S.band = null; S.view = S.tab = "list"; return render();
     case "back": goBack(); return render();
     case "store": S.store = k || null; return render();
-    case "stores": S.menu = false; S.sheet = { type: "stores" }; return render();
+    case "stores": S.sheet = { type: "stores" }; return render();
     case "shopAt": if (lpFired) { lpFired = false; return; } S.store = k || null; S.sheet = null; S.view = "list"; return render();
     case "sedit": { e.stopPropagation(); const st = storeById(k); S.sheet = { type: "sedit", k, draft: { name: st.name, kind: st.kind === "specialty" && !especialidad(st) ? "unique" : st.kind, cats: [...(st.cats || [])], icon: st.icon || null } }; return render(); }
     case "snew": S.sheet = { type: "sedit", k: null, draft: { name: "", kind: "unique", cats: [], icon: null } }; render(); return focusField("#sn");
@@ -1575,7 +1551,6 @@ function act(a, el, e) {
       return toast(`Eliminado: ${i.name}`, () => guardar([{ op: "set", col: "items", id: copy.id, data: DB.itemData(copy) }]));
     }
     case "pedit": e.stopPropagation(); return openPEdit(k);
-    case "pnew": return openPEdit(null);
     case "qClear": {
       const inp = root.querySelector("#" + k), activo = document.activeElement === inp;
       if (k === "pq") S.pantryQ = ""; else S.histQ = "";
@@ -1657,7 +1632,7 @@ function act(a, el, e) {
       guardar(ids.map((id) => ({ op: "update", col: "items", id, data: DB.checkData(S.me) })));
       return toast(ids.length === 1 ? "Se ha tachado 1 artículo" : `Se han tachado ${ids.length} artículos`, () => guardar(ids.map((id) => ({ op: "update", col: "items", id, data: DB.uncheckData() }))));
     }
-    case "review1": { S.menu = false; S.sheet = { type: "one", queue: dueList().slice(0, 12).map((p) => p.id), ix: 0, added: 0 }; return render(); }
+    case "review1": { S.sheet = { type: "one", queue: dueList().slice(0, 12).map((p) => p.id), ix: 0, added: 0 }; return render(); }
     case "oneAdd": { const p = productById(sh.queue[sh.ix]); if (p && !pendingFor(p)) { addProductToList(p); sh.added++; } sh.ix++; return render(); }
     case "oneSkip": sh.ix++; return render();
     case "selDay": {
@@ -1668,8 +1643,7 @@ function act(a, el, e) {
     case "selItem": if (S.histSel.has(k)) S.histSel.delete(k); else S.histSel.add(k); return render();
     case "rebuy": return rebuy();
     case "histDel": return deleteHistory();
-    case "share": S.menu = false; S.sheet = { type: "share" }; return render();
-    case "prefs": S.menu = false; S.sheet = { type: "prefs" }; return render();
+    case "share": S.sheet = { type: "share" }; return render();
     case "theme": return cambiarTema(() => { S.theme = k; LS.set("theme", k); });
     case "logout": return doLogout(false);
     case "logoutYa": return doLogout(true);
@@ -1700,7 +1674,7 @@ root.addEventListener("input", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && voiceOn()) return cancelListening();
   if (e.key === "Escape") {
-    if (S.sheet) S.sheet = null; else if (S.menu) S.menu = false; else if (S.capture === "typing") return closeTyping(); else if (S.view === "history" && S.backTo === "options") S.view = "options"; else if (S.view === "history" || S.view === "options") S.view = S.tab || "list";
+    if (S.sheet) S.sheet = null; else if (S.capture === "typing") return closeTyping(); else if (S.view === "history" && S.backTo === "options") S.view = "options"; else if (S.view === "history" || S.view === "options") S.view = S.tab || "list";
     render();
   }
 });
@@ -1782,7 +1756,7 @@ function ebFrame() {
 }
 root.addEventListener("touchstart", (e) => {
   eb = null;
-  if (S.phase !== "app" || (S.view !== "options" && S.view !== "history") || S.sheet || S.menu || e.touches.length !== 1) return;
+  if (S.phase !== "app" || (S.view !== "options" && S.view !== "history") || S.sheet || e.touches.length !== 1) return;
   if (e.target.closest("input, .chips")) return;
   const screens = [...root.querySelectorAll(":scope > .scr:not(.leaving)")];
   const scr = screens.find((x) => x.dataset.key === S.view);
@@ -1987,7 +1961,7 @@ async function doLogout(igualmente) {
     if (!ok) { S.logoutAviso = true; return render(); }
   }
   S.logoutAviso = false;
-  S.menu = false; S.sheet = null; S.live = false; clearSnap();
+  S.sheet = null; S.live = false; clearSnap();
   stopData();
   S.phase = "login"; render();
   // Se borra también la copia local de Firestore y se recarga limpia.
@@ -2100,7 +2074,7 @@ function startData() {
       const primeraVezServidor = fromCache === false && !serverSynced;
       if (fromCache === false) serverSynced = true;
       initialPending = false;
-      S.pending = fixSpaces("items", list); S.ready.pending = true; mark("datos"); if (fromCache === false) mark("servidor"); saveSnap(); renderSoon(); setTimeout(limpiarEspecialidad, 0);
+      S.pending = fixSpaces("items", list); S.ready.pending = true; saveSnap(); renderSoon(); setTimeout(limpiarEspecialidad, 0);
       if (nuevos.length) notaOtro("items", nuevos);
       // Al abrir la app: cartel con lo que añadió la otra persona desde la última vez.
       if (primeraVezServidor) { volviendoHasta = Date.now() + 1500; setTimeout(resumenOtro, 1500); }
@@ -2174,10 +2148,6 @@ function loadSnap() {
 }
 const clearSnap = () => { try { localStorage.removeItem(SNAP_KEY); } catch (e) {} };
 let bootStep = "abriendo la app";
-// Tiempos del arranque (se ven en Opciones) para saber dónde se va el tiempo si vuelve a tardar.
-const T0 = performance.now();
-const bootT = {};
-const mark = (k) => { if (!(k in bootT)) bootT[k] = Math.round(performance.now() - T0); };
 try { localStorage.removeItem("compra.boot"); } catch (e) {} // ya no se enseñan los tiempos del arranque
 async function boot() {
   applyTheme();
@@ -2189,10 +2159,8 @@ async function boot() {
   bootStep = "cargando Firebase";
   try { await DB.connect(firebaseConfig); }
   catch (e) { console.error(e); showFatal("No se ha podido cargar Firebase: " + (e && e.message)); S.phase = "setup"; return render(); }
-  mark("firebase");
   bootStep = "comprobando la sesión";
   DB.onUser((user) => {
-    mark("sesion");
     S.bootStuck = false;
     if (user) {
       const me = DB.whoFromEmail(user.email);
