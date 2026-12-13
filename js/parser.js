@@ -1,12 +1,25 @@
 // Intérprete de lo que se escribe o se dicta (sección 5.3 y 5.4).
 // Funciones puras: reciben el contexto { products, stores, pending, store } y no tocan la base de datos.
 
-import { norm, nameKey, singAll, lev, cap, bestKeyword } from "./util.js";
+import { norm, nameKey, singAll, lev, cap, bestKeyword, hasWord } from "./util.js";
 import { KW, CAT } from "./data.js";
 
 const KW_LIST = Object.entries(KW).flatMap(([c, ws]) => ws.map((w) => [w, c]));
 
+/** Categoría de un producto nuevo por palabras clave. Manda una clave de varias palabras («leche de almendra»,
+ *  «en lata», «pasta de dientes»); si no hay, la primera palabra del nombre («yogur de fresa», «pan de leche»,
+ *  «zumo de naranja»); y si no, la clave más larga que aparezca. */
+const NO_MANDA = new Set(["crema", "pastilla"]); // «crema de calabacín», «pastillas para el lavavajillas»
 export function guessCategory(text) {
+  const t = singAll(norm(text)), raw = norm(text);
+  let multi = null, ml = 0;
+  for (const [w, c] of KW_LIST) if (w.includes(" ") && w.length > ml && (hasWord(t, w) || hasWord(raw, w))) { multi = c; ml = w.length; }
+  if (multi) return multi;
+  const p = t.split(" ")[0], pr = raw.split(" ")[0];
+  if (NO_MANDA.has(p)) return bestKeyword(text, KW_LIST) || "otros";
+  let first = null, fl = 0;
+  for (const [w, c] of KW_LIST) if (!w.includes(" ") && w.length > fl && (hasWord(p, w) || hasWord(pr, w))) { first = c; fl = w.length; }
+  if (first) return first;
   return bestKeyword(text, KW_LIST) || "otros";
 }
 
@@ -131,6 +144,21 @@ function storeAliases(st) {
   return [...set].filter(Boolean).sort((a, b) => b.length - a.length);
 }
 
+const escRe = (a) => a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Alias que es una palabra corriente y no se parece al nombre de la tienda («horno» de la Panadería): solo cuenta
+ *  con artículo («del horno», «en el horno»), para que «papel de horno» o «pizza al horno» no sean la Panadería. */
+export function aliasComun(st, a) {
+  const n = nameKey(st.name);
+  if (!n || a === n || a.includes(" ") || a.slice(0, 4) === n.slice(0, 4)) return false;
+  return lev(a, n) / Math.max(a.length, n.length) > 0.4;
+}
+/** Expresión de «de/del/en + tienda». `fin`: solo al final del trozo; ahí el nombre propio de la tienda vale sin
+ *  preposición («leche mercadona»). */
+function aliasRe(st, a, fin) {
+  const pre = aliasComun(st, a) ? "(?:del|(?:de|en) (?:el|la|los|las)) " : "(?:de|del|en|al|para) (?:(?:el|la|los|las) )?";
+  const opt = fin && a === nameKey(st.name) ? "?" : "";
+  return fin ? new RegExp(` (?:${pre})${opt}${escRe(a)} $`) : new RegExp(`^ ${pre}${escRe(a)} `);
+}
 const PREP = new Set(["de", "del", "en", "al", "para"]);
 const ART = new Set(["el", "la", "los", "las"]);
 /** Nombre de tienda mal oído al dictar («frutiría», «lipercor» por «del Hipercor», «las armacias»): se acepta
@@ -142,8 +170,10 @@ export function fuzzyStoreAt(w, i, stores) {
   const x = w[j];
   if (!x || x.length < 4) return null;
   let best = null, bd = 9;
+  const conArticulo = w[i] === "del" || ((w[i] === "de" || w[i] === "en") && ART.has(w[i + 1]));
   for (const st of stores || []) for (const a of storeAliases(st)) {
     if (a.includes(" ") || a.length < 4) continue;
+    if (aliasComun(st, a) && !conArticulo) continue; // «papel de horno» no es la Panadería
     const cands = [x];
     if (x[0] === "l" && (w[i] === "de" || w[i] === "del")) cands.push(x.slice(1)); // «de lipercor» = «del hipercor»
     for (const c of cands) {
@@ -162,10 +192,14 @@ export function parseOne(raw, ctx) {
 
   t = t.replace(/ (de|para|del|a) (la |el |mi |nuestra )?(nina|nena|bebe|peque|lucia|chiqui) /g, () => { lucia = true; return " "; });
   t = t.replace(/ (de|en|del|en el|en la|para) (cualquier|cualquiera) (sitio|super|supermercado|lado|tienda|parte) | (en )?(cualquier|cualquiera) (super|sitio|lado) | da igual (donde|en donde|la tienda) /g, () => { generic = true; explicit = true; return " "; });
-  if (!generic) {
+  // Si lo escrito es tal cual un producto de la despensa («Leche de farmacia», «Papel de horno»), gana el producto.
+  const entero = stripQuantity(t.trim());
+  const exacto = entero && matchProduct(entero, products)?.exact;
+  if (!generic && !exacto) {
+    // La tienda va al final del trozo y con «de/del/en» («pan de la panadería», «leche del Mercadona»).
     outer: for (const st of stores) {
       for (const a of storeAliases(st)) {
-        const re = new RegExp(` (?:(?:de|del|en|al|para) )?(?:(?:el|la|los) )?${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `);
+        const re = aliasRe(st, a, true);
         if (re.test(t)) { storeId = st.id; explicit = true; t = t.replace(re, " "); break outer; }
       }
     }
@@ -173,7 +207,7 @@ export function parseOne(raw, ctx) {
       const w = t.trim().split(" ");
       for (let i = 1; i < w.length; i++) {
         const f = fuzzyStoreAt(w, i, stores);
-        if (f) { storeId = f.store.id; explicit = true; w.splice(i, f.len); t = " " + w.join(" ") + " "; break; }
+        if (f && i + f.len === w.length) { storeId = f.store.id; explicit = true; w.splice(i, f.len); t = " " + w.join(" ") + " "; break; }
       }
     }
   }
@@ -202,7 +236,7 @@ export function parseOne(raw, ctx) {
     e.habitual = hab;
     e.ask = !explicit && hab ? { storeId: hab, kind: "habit" } : null;
   } else {
-    e.productId = null; e.name = cap(shown); e.category = lucia ? "lucia" : guessCategory(t); e.known = false; e.corrected = null;
+    e.productId = null; e.name = cap(shown).slice(0, 80).trim(); e.category = lucia ? "lucia" : guessCategory(t); e.known = false; e.corrected = null;
     const h = explicit ? null : categoryHabit(e.category, products, stores);
     e.storeId = tiendaPara(explicit ? (generic ? null : storeId) : h, e.category, stores);
     e.habitual = null;
@@ -224,8 +258,8 @@ const isModifierAt = (w, i, ctx) => {
   const m2 = rest.match(/^ (?:de|en|del|en el|en la|para) (?:cualquier|cualquiera) (?:sitio|super|supermercado|lado|tienda|parte) /);
   if (m2) return m2[0].trim().split(" ").length;
   for (const st of ctx.stores || []) for (const a of storeAliases(st)) {
-    const r = rest.match(new RegExp(`^ (?:(?:de|del|en|al|para) )?(?:(?:el|la|los) )?${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `));
-    if (r && !/^ (?:el|la|los) /.test(r[0]) && (/^ (?:de|del|en|al|para) /.test(r[0]))) return r[0].trim().split(" ").length;
+    const r = rest.match(aliasRe(st, a, false));
+    if (r) return r[0].trim().split(" ").length;
   }
   const f = fuzzyStoreAt(w, i, ctx.stores);
   return f ? f.len : 0;

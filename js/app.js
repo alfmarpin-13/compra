@@ -658,7 +658,7 @@ function vPantry() {
     ${due.length ? `<div class="cath sec2" data-key="due-h"><span class="cico" style="--cl:var(--ink);--cd:var(--ink)">${ic("rotate-ccw", 16)}</span><span class="catl">Os toca reponer</span><button class="tbtn" data-act="review1">Repasar</button></div>${pblock(due.slice(0, S.layouts.pantry === "grid" ? 6 : 5), "due")}` : ""}
     ${groupRows(list).map(([c, rows]) => `<div class="cath sec2" data-flip data-key="ph-${c.k}">${cico(c.k)}<span class="catl">${esc(c.l)}</span><span class="cnt">${rows.length}</span></div>${pblock(rows, "pg-" + c.k)}`).join("")}
     ${!list.length && S.pantryQ.trim() ? `<div class="noq" data-key="noq"><p>No está en la despensa.</p><button class="btn fill" data-act="pnewq">Añadir «${esc(cap(S.pantryQ.trim()))}»</button></div>` : ""}
-    ${!S.products.length && !S.pantryQ.trim() ? `<div class="noq" data-key="noq0"><p>La despensa se llena sola con lo que apuntáis. También puedes añadir productos con el +.</p></div>` : ""}
+    ${!S.products.length && !S.pantryQ.trim() ? `<div class="noq" data-key="noq0"><p>La despensa se llena sola con lo que apuntáis. También puedes añadir productos con «Añadir».</p></div>` : ""}
    </div></div>`;
 }
 
@@ -715,7 +715,7 @@ function entryChips(e, ix) {
 /** Rótulo de cada bloque de la hoja, para que se vea que la tienda y la categoría son dos cosas distintas. */
 const rotulo = (t) => `<p class="labelsm erot">${t}</p>`;
 function entryCat(e) {
-  if (!e.showCats) return `${rotulo("Categoría")}<div class="opts"><button class="chip sm" data-act="eCats" data-i="${e._ix}">${cico(e.category, 14, "width:18px;height:18px;border-radius:5px;margin-left:-4px")}${esc(CAT[e.category].l)} · Cambiar</button></div>`;
+  if (!e.showCats) return `${rotulo("Categoría")}<div class="opts"><button class="chip sm" data-act="eCats" data-i="${e._ix}">${cico(e.category, 14, "width:18px;height:18px;border-radius:5px;margin-left:-4px")}${esc((CAT[e.category] || CAT.otros).l)} · Cambiar</button></div>`;
   return `${rotulo("Categoría")}<div class="opts">${CATS_AZ.map((c) => `<button class="chip sm ${e.category === c.k ? "on" : ""}" data-act="eCat" data-i="${e._ix}" data-k="${c.k}">${esc(c.l)}</button>`).join("")}</div>`;
 }
 function entryNote(e) {
@@ -739,7 +739,7 @@ function entryNoteStore(e) {
     return h;
   }
   if (e.ask && e.ask.kind === "habit") h += `<p class="note">Normalmente lo apuntáis en ${esc(storeName(e.ask.storeId))}. ¿Lo dejo ahí o en cualquier súper?</p>`;
-  else if (e.ask && e.ask.kind === "new") h += `<p class="note">Es nuevo. Lo de ${esc(CAT[e.category].l.toLowerCase())} soléis comprarlo en ${esc(storeName(e.ask.storeId))}.</p>`;
+  else if (e.ask && e.ask.kind === "new") h += `<p class="note">Es nuevo. Lo de ${esc((CAT[e.category] || CAT.otros).l.toLowerCase())} soléis comprarlo en ${esc(storeName(e.ask.storeId))}.</p>`;
   else h += `<p class="note">${e.known ? "Lo soléis comprar en cualquier súper." : "Es nuevo. Lo guardo en la despensa."}</p>`;
   return h + `${rotulo("Tienda")}<div class="opts">${entryChips(e, e._ix)}</div>`;
 }
@@ -759,7 +759,7 @@ function shReview(s) {
       <button class="mini-ck ${e.include ? "on" : ""}" data-act="eInc" data-i="${ix}" role="checkbox" aria-checked="${e.include}" aria-label="Incluir ${esc(e.name)}">${e.include ? ic("check", 14) : ""}</button>
       <div class="pmain">
         <div class="pname">${esc(e.name)}</div>
-        <div class="pmeta" style="display:flex;align-items:center;gap:6px">${cico(e.category, 14, "width:20px;height:20px;border-radius:6px")}${esc(CAT[e.category].l)} · ${esc(storeName(e.storeId))}</div>
+        <div class="pmeta" style="display:flex;align-items:center;gap:6px">${cico(e.category, 14, "width:20px;height:20px;border-radius:6px")}${esc((CAT[e.category] || CAT.otros).l)} · ${esc(storeName(e.storeId))}</div>
         ${entryNote(e)}
       </div></div>`).join("")}</div>
    </div>
@@ -780,7 +780,7 @@ function shEdit(s) {
   const d = s.draft;
   return `<div class="sbody">
    <h2 class="stitle">Editar artículo</h2>
-   <div class="field"><label for="en">Artículo</label><input id="en" type="search" inputmode="text" autocapitalize="sentences" name="articulo-compra" value="${esc(d.name)}" autocomplete="off" autocorrect="on" enterkeyhint="done"></div>
+   <div class="field"><label for="en">Artículo</label><input id="en" type="search" maxlength="80" inputmode="text" autocapitalize="sentences" name="articulo-compra" value="${esc(d.name)}" autocomplete="off" autocorrect="on" enterkeyhint="done"></div>
    <div><p class="labelsm" style="margin-bottom:8px">Dónde se compra</p><div class="wrap">
      ${(d.storeId = tiendaPara(d.storeId, d.category, S.stores), [null, ...tiendasPara(d.category)]).map((k) => storeChip(k, d.storeId, "edStore")).join("")}</div>
      <p class="hint-ph" style="margin-top:8px">Se recordará para la próxima vez que lo apuntéis.</p></div>
@@ -792,7 +792,7 @@ function shEdit(s) {
 }
 const TIPOS = { generic: "Supermercado", specialty: "Especialidad", unique: "Única" };
 const tipoTienda = (st) => (st.kind === "specialty" && !especialidad(st) ? "Única" : TIPOS[st.kind] || "Supermercado");
-const catsTexto = (cats) => { const xs = cats.map((c) => CAT[c].l.toLowerCase()); return xs.length > 1 ? xs.slice(0, -1).join(", ") + " y " + xs[xs.length - 1] : xs[0] || ""; };
+const catsTexto = (cats) => { const xs = cats.map((c) => (CAT[c] || CAT.otros).l.toLowerCase()); return xs.length > 1 ? xs.slice(0, -1).join(", ") + " y " + xs[xs.length - 1] : xs[0] || ""; };
 function shStores() {
   const pv = pendVista();
   const rows = S.stores.map((st) => { const all = pv.filter((i) => inStore(i, st, S.stores)); const own = all.filter((i) => i.storeId === st.id).length; return { st, all: all.length, own }; });
@@ -819,7 +819,7 @@ function shSEdit(s) {
   const kind = (k, t, subt) => `<div class="prow tap" data-act="sdKind" data-k="${k}" style="align-items:center" role="radio" aria-checked="${d.kind === k}" tabindex="0"><span class="mini-ck ${d.kind === k ? "on" : ""}" style="border-radius:50%">${d.kind === k ? ic("check", 12) : ""}</span><div class="pmain"><div class="pname">${t}</div><div class="pmeta">${subt}</div></div></div>`;
   return `<div class="sbody">
    <h2 class="stitle">${s.k ? "Editar tienda" : "Nueva tienda"}</h2>
-   <div class="field"><label for="sn">Tienda</label><input id="sn" type="search" inputmode="text" autocapitalize="sentences" name="tienda-compra" value="${esc(d.name)}" placeholder="p. ej. Pescadería" autocomplete="off" autocorrect="on" enterkeyhint="done"></div>
+   <div class="field"><label for="sn">Tienda</label><input id="sn" type="search" maxlength="40" inputmode="text" autocapitalize="sentences" name="tienda-compra" value="${esc(d.name)}" placeholder="p. ej. Pescadería" autocomplete="off" autocorrect="on" enterkeyhint="done"></div>
    ${s.err ? `<p class="note" style="color:var(--danger)">${esc(s.err)}</p>` : ""}
    <div><p class="labelsm" style="margin-bottom:8px">Tipo</p>
    <div class="card" role="radiogroup" aria-label="Tipo de tienda">${kind("generic", "Supermercado", "Sale todo lo apuntado en «Cualquier súper», como los huevos. Como el Mercadona")}${kind("specialty", "Especialidad", "Sale solo lo que vende, aunque esté en «Cualquier súper». Como la frutería con la fruta")}${kind("unique", "Única", "Solo lo que apuntéis en ella")}</div></div>
@@ -874,7 +874,7 @@ function shPEdit(s) {
   return `<div class="sbody">
    <h2 class="stitle">${s.id ? "Editar producto" : "Nuevo producto"}</h2>
    <p class="help" style="margin-top:-8px">Así aparecerá cada vez que lo apuntéis${onList ? ". También se cambia en la lista, donde ya está" : ""}.</p>
-   <div class="field"><label for="pn">Producto</label><input id="pn" type="search" inputmode="text" autocapitalize="sentences" name="producto-compra" value="${esc(d.name)}" placeholder="p. ej. Queso de cabra" autocomplete="off" autocorrect="on" enterkeyhint="done"></div>
+   <div class="field"><label for="pn">Producto</label><input id="pn" type="search" maxlength="80" inputmode="text" autocapitalize="sentences" name="producto-compra" value="${esc(d.name)}" placeholder="p. ej. Queso de cabra" autocomplete="off" autocorrect="on" enterkeyhint="done"></div>
    ${s.err ? `<p class="note" style="color:var(--danger);margin-top:-8px">${esc(s.err)}</p>` : ""}
    <div><p class="labelsm" style="margin-bottom:8px">Dónde se compra</p><div class="wrap">
      ${(d.storeId = tiendaPara(d.storeId, d.category, S.stores), [null, ...tiendasPara(d.category)]).map((k) => storeChip(k, d.storeId, "pdStore")).join("")}</div></div>
@@ -906,6 +906,7 @@ function toast(msg, undo, opts = {}) {
   const n = bandN;
   bandT = setTimeout(() => { if (S.band && S.band.n === n) { S.band = null; render(); } }, opts.ms || 3500); // decisión de Alfonso: antes 6 s, se hacía largo
 }
+DB.setOnFail((n) => toast(n ? `No se ha podido guardar «${n}»` : "No se ha podido guardar un cambio"));
 function runUndo() {
   const u = S.band && S.band.undo;
   S.band = null;
@@ -1086,15 +1087,24 @@ function pantryEntries(text, opts) {
   }
   return entries;
 }
+/** Tras apuntar algo desde el campo: lo escrito se borra (también del <input>, que el repintado no toca si tiene el foco) y el campo queda listo para lo siguiente. */
+function limpiarCampo() {
+  S.draft = "";
+  const inp = root.querySelector("#draft"); if (inp) inp.value = "";
+  const b = root.querySelector("#draftSubmit"); if (b) b.disabled = true;
+  const sg = root.querySelector("#sug"); if (sg) sg.innerHTML = vSug();
+  focusDraft();
+}
 function submitDraft() {
   const text = S.draft.trim();
   if (!text) return;
+  if (!nameKey(text)) { toast("Escribe un nombre con letras"); return; }
   if (S.view === "pantry") {
     const entries = pantryEntries(text);
     if (!entries.length) return;
     S.draft = "";
     // Directo solo si todo es nuevo y con la tienda dicha; si no, la hoja para confirmar.
-    if (entries.every((e) => !e.inPantry && e.explicit && !e.corrected)) { pantryAddedToast(addProducts(entries)); focusDraft(); }
+    if (entries.every((e) => !e.inPantry && e.explicit && !e.corrected)) { pantryAddedToast(addProducts(entries)); limpiarCampo(); }
     else { S.capture = "idle"; S.sheet = { type: "review", target: "pantry", said: text, entries, voice: false }; render(); }
     return;
   }
@@ -1106,7 +1116,7 @@ function submitDraft() {
   if (isClear(entries)) {
     const added = addEntries(entries);
     addedToast(added);
-    focusDraft();
+    limpiarCampo();
   } else {
     S.capture = "idle";
     S.sheet = { type: "review", said: text, entries, voice: false };
@@ -1274,8 +1284,17 @@ function saveEdit(sh) {
   if (!i || !name) { S.sheet = null; render(); return; }
   const ops = [];
   const k = nameKey(name);
+  if (!k) { toast("Escribe un nombre con letras"); return; }
+  // Renombrado como otro artículo que ya está pendiente: no se duplica.
+  if (nameKey(i.name) !== k && S.pending.some((x) => x.id !== i.id && nameKey(x.name) === k)) { toast(`${name} ya está en la lista`); return; }
   let p = productByKey(k) || (nameKey(i.name) === k ? productOf(i) : null);
-  const { storeId, category } = sh.draft;
+  let { storeId, category } = sh.draft;
+  // Renombrado como otro producto de la despensa: se queda con su tienda y su categoría, salvo que se hayan cambiado
+  // aquí (si no, ese producto se llevaría la categoría del artículo de antes: «Leche» → «Pan» dejaba el Pan en Lácteos).
+  if (p && nameKey(i.name) !== k) {
+    if (!sh.draft.catChanged) category = p.category;
+    if (!sh.draft.storeChanged) storeId = tiendaPara(p.storeId ?? null, category, S.stores);
+  }
   if (!p) {
     const id = newProductId(k);
     p = { id, name, nameKey: k, category, storeId, icon: iconKeyFor(name) };
@@ -1298,6 +1317,7 @@ function savePEdit(sh) {
   const name = cap(clean(root.querySelector("#pn").value));
   if (!name) { root.querySelector("#pn").focus(); return; }
   const k = nameKey(name);
+  if (!k) { sh.err = "Escribe un nombre con letras."; sh.draft.name = name; render(); return; }
   const clash = S.products.find((p) => p.nameKey === k && p.id !== sh.id);
   if (clash) { sh.err = `«${clash.name}» ya está en la despensa.`; sh.draft.name = name; render(); return; }
   const { storeId, category } = sh.draft;
@@ -1337,6 +1357,7 @@ function saveStore(sh) {
   const name = cap(clean(root.querySelector("#sn").value));
   if (!name) { sh.err = "Escribe un nombre."; render(); return; }
   const k = nameKey(name);
+  if (!k) { sh.err = "Escribe un nombre con letras."; sh.draft.name = name; render(); return; }
   if (S.stores.some((s) => nameKey(s.name) === k && s.id !== sh.k)) { sh.err = "Ya hay una tienda con ese nombre."; sh.draft.name = name; render(); return; }
   const kind = sh.draft.kind, cats = kind === "specialty" ? CATS.map((c) => c.k).filter((c) => sh.draft.cats.includes(c)) : [];
   if (kind === "specialty" && !cats.length) { sh.err = "Elige qué vende la tienda de especialidad."; sh.draft.name = name; render(); return; }
@@ -1505,8 +1526,8 @@ function act(a, el, e) {
     case "sdSave": return saveStore(sh);
     case "toggleChecked": S.checkedOpen = !S.checkedOpen; return render();
     case "edit": return openEdit(el.dataset.id);
-    case "edStore": sh.draft.name = root.querySelector("#en").value; sh.draft.storeId = k || null; return render();
-    case "edCat": sh.draft.name = root.querySelector("#en").value; sh.draft.category = k; return render();
+    case "edStore": sh.draft.name = root.querySelector("#en").value; sh.draft.storeId = k || null; sh.draft.storeChanged = true; return render();
+    case "edCat": sh.draft.name = root.querySelector("#en").value; sh.draft.category = k; sh.draft.catChanged = true; return render();
     case "edSave": return saveEdit(sh);
     case "edDel": {
       const i = itemById(sh.id);
@@ -1545,12 +1566,8 @@ function act(a, el, e) {
     case "closeDraft": return closeTyping();
     case "yaEsta": {
       // Ya estaba: se dice y se borra lo escrito, para no apuntarlo otra vez.
-      S.draft = "";
-      const inp = root.querySelector("#draft"); if (inp) inp.value = "";
       toast(`${k} ya está en ${curTab() === "pantry" ? "la despensa" : "la lista"}`);
-      const b = root.querySelector("#draftSubmit"); if (b) b.disabled = true;
-      const sg = root.querySelector("#sug"); if (sg) sg.innerHTML = vSug();
-      focusDraft();
+      limpiarCampo();
       return;
     }
     case "quick": {
@@ -1558,13 +1575,7 @@ function act(a, el, e) {
       const added = addProductToList(p);
       addedToast(added);
       // Elegida la sugerencia, lo escrito ya no hace falta: se borra y el campo queda listo para lo siguiente.
-      if (S.capture === "typing") {
-        S.draft = "";
-        const inp = root.querySelector("#draft"); if (inp) inp.value = "";
-        const b = root.querySelector("#draftSubmit"); if (b) b.disabled = true;
-        const s = root.querySelector("#sug"); if (s) s.innerHTML = vSug();
-        focusDraft();
-      }
+      if (S.capture === "typing") limpiarCampo();
       return;
     }
     case "closeSheet": S.sheet = null; return render();
