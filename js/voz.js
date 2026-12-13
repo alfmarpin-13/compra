@@ -68,8 +68,6 @@ export function preload(progress) {
   return loadP;
 }
 export const modelReady = () => modelState === "ready";
-export function setProgress(fn) { onProgress = fn; }
-
 /** Transcribe audio a 16 kHz. vocab = { products: [...], tail: [...] } para orientar al modelo. */
 export async function transcribe(audio, vocab) {
   await preload();
@@ -244,8 +242,6 @@ export function cancelRecording() {
   R = null;
   if (rec) close(rec);
 }
-export const isRecording = () => !!R;
-
 /** Para y devuelve { audio (Float32Array a 16 kHz, sin los silencios de los extremos), heard, secs }. */
 export async function stopRecording() {
   const rec = R;

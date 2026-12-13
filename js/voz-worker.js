@@ -3,6 +3,7 @@
 // de Hugging Face (Xenova/whisper-base) y queda guardado en la caché del navegador; el motor (onnxruntime)
 // va en vendor/ y se guarda en la caché «compra-voz».
 import { AutoProcessor, AutoTokenizer, WhisperForConditionalGeneration, env } from "../vendor/transformers.min.js";
+import { lev } from "./util.js";
 
 const MODEL = "Xenova/whisper-base";
 const VENDOR = new URL("../vendor/", import.meta.url).href;
@@ -118,17 +119,6 @@ export function cleanText(s) {
 
 // Comparación aproximada (sin tildes, sin mayúsculas) para buscar en la despensa lo que suena parecido.
 const nrm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
-function lev(a, b) {
-  const m = a.length, n = b.length;
-  if (!m) return n; if (!n) return m;
-  let p = Array.from({ length: n + 1 }, (_, i) => i);
-  for (let i = 1; i <= m; i++) {
-    const c = [i];
-    for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    p = c;
-  }
-  return p[n];
-}
 /** Productos (de los que no cupieron en la pista) que se parecen a algo de lo transcrito. */
 export function similarProducts(text, products, max = 24) {
   const w = nrm(text).split(" ").filter(Boolean);
