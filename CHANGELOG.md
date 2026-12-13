@@ -2,6 +2,16 @@
 
 La versión de la app se ve en Opciones, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
 
+## v80 · 13/12/2026
+- El historial vuelve a tener sus 12 meses después de cerrar sesión y volver a entrar (antes se quedaba en unos 3 días, y «Os toca reponer» se quedaba casi vacío).
+- Al abrir el Historial mientras la app aún arranca, pone «Cargando…» en lugar de decir que está vacío.
+- Si entras sin «Recordarme en este iPhone», no se guarda ninguna copia en el aparato ni se enseña al abrir.
+- Cerrar sesión sin conexión ya no pierde lo que aún no se había subido: avisa y deja cerrar igualmente si quieres.
+- Mientras arranca sin saber aún quién eres, la cabecera y la barra no responden (antes se podía apuntar algo sin sesión).
+- En el ordenador se puede tener la app abierta en varias pestañas sin que la primera deje de guardar.
+- Lo apuntado en una tienda que ya no existe pasa a «Cualquier súper».
+- El modelo de voz ya no se puede cargar desde otro servidor en la app publicada (solo en pruebas locales).
+
 ## v79 · 13/12/2026
 - Al añadir escribiendo, lo escrito se borra también cuando se apunta directamente (con la flecha o con Intro); antes se quedaba y lo siguiente se pegaba detrás.
 - «Papel de horno» o «pizza al horno» ya no se apuntan en la Panadería: la tienda solo cuenta al final y con «de/del/en», y «horno» necesita artículo («pan del horno»). Si lo que escribes es tal cual un producto de la despensa, gana el producto.

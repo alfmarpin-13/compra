@@ -282,7 +282,9 @@ function renderInner() {
   render.depth = depth;
   let h = "";
   // Al arrancar se pinta ya la cabecera en su sitio, para que el logo no salte al cargar.
-  if (S.phase === "boot") h = `<div class="scr" data-key="boot">${vHeader()}<div class="folder">${S.bootStuck ? `<div class="diag" data-key="diag"><b>La app no termina de arrancar</b><span>Se ha quedado ${esc(bootStep)}.</span><span>Pulsa «Reparar la app»: borra lo guardado en este iPhone y vuelve a cargar. Tus datos están en Firebase; solo tendrás que volver a entrar.</span><button class="btn fill" data-act="repair">Reparar la app</button></div>` : ""}</div>${vDock()}</div>`;
+  // Sin saber aún quién eres, la cabecera y la barra se ven pero no responden (lo tocado se subiría sin sesión).
+  const quieto = (x) => x.replace(/^(\s*<[a-z]+)/i, "$1 inert");
+  if (S.phase === "boot") h = `<div class="scr" data-key="boot">${quieto(vHeader())}<div class="folder">${S.bootStuck ? `<div class="diag" data-key="diag"><b>La app no termina de arrancar</b><span>Se ha quedado ${esc(bootStep)}.</span><span>Pulsa «Reparar la app»: borra lo guardado en este iPhone y vuelve a cargar. Tus datos están en Firebase; solo tendrás que volver a entrar.</span><button class="btn fill" data-act="repair">Reparar la app</button></div>` : ""}</div>${quieto(vDock())}</div>`;
   else if (S.phase === "setup") h = vSetup();
   else if (S.phase === "login") h = vLogin();
   else {
@@ -605,7 +607,9 @@ function vOptions() {
      <div class="opt-group">
        <div class="opt-row static"><span class="avatar">${esc(meName().charAt(0))}</span><span class="opt-l"><b>${esc(meName())}</b><small>Sesión iniciada en este dispositivo</small></span></div>
        ${row("share", "users", `Compartida con ${esc(otherName())}`)}
-       <button class="opt-row danger" data-act="logout">${ic("log-out", 20)}<span class="opt-l">Cerrar sesión</span></button>
+       ${S.logoutAviso
+         ? `<button class="opt-row danger" data-act="logoutYa">${ic("log-out", 20)}<span class="opt-l">Cerrar sesión igualmente<small>Hay cambios que aún no se han subido y se perderían. Mejor espera a tener conexión.</small></span></button>`
+         : `<button class="opt-row danger" data-act="logout">${ic("log-out", 20)}<span class="opt-l">Cerrar sesión</span></button>`}
      </div>
      <div class="opt-group" style="margin-top:12px">
        <button class="opt-row" data-act="repair">${ic("rotate-ccw", 20)}<span class="opt-l">Reparar la app<small>Si algo no carga bien. Hay que volver a entrar.</small></span></button>
@@ -963,7 +967,9 @@ function limpiarEspecialidad() {
     const data = {};
     if (recat && x.category === "higiene") { const c = guessCat(x.name); if (c === "medicamentos" || c === "parafarmacia") data.category = c; }
     const cat = data.category || x.category;
-    const n = tiendaPara(x.storeId ?? null, cat, S.stores);
+    // Apuntado en una tienda que ya no existe (borrada desde otro aparato sin conexión): pasa a «Cualquier súper».
+    const vive = x.storeId == null || !S.stores.length || S.stores.some((st) => st.id === x.storeId);
+    const n = vive ? tiendaPara(x.storeId ?? null, cat, S.stores) : null;
     if (n !== (x.storeId ?? null)) data.storeId = n;
     if (Object.keys(data).length) ops.push({ op: "update", col, id: x.id, data: col === "products" ? { ...data, ...DB.touch() } : data });
   }
@@ -1399,7 +1405,9 @@ function deleteStore(sh) {
 /* ---------- Historial ---------- */
 let pruned = false;
 async function refreshHistory() {
-  try { S.history = await DB.loadHistory(); } catch (e) { console.warn(e); }
+  // Hasta que Firebase y la sesión están listos se queda en «Cargando…» (antes decía que estaba vacío).
+  await DB.whenReady();
+  try { S.history = await DB.loadHistory(); } catch (e) { console.warn(e); return; }
   S.historyLoaded = true;
   render();
 }
@@ -1409,7 +1417,7 @@ function openHistory() {
   S.menu = false; S.band = null; S.view = "history"; S.histSel = new Set(); S.capture = "idle";
   render();
   refreshHistory();
-  if (!pruned) { pruned = true; DB.pruneHistory(); }
+  if (!pruned) { pruned = true; DB.whenReady().then(DB.pruneHistory).then((ok) => { if (!ok) pruned = false; }); }
 }
 function rebuy() {
   const all = new Map([...S.today, ...S.history].map((i) => [i.id, i]));
@@ -1634,7 +1642,8 @@ function act(a, el, e) {
     case "share": S.menu = false; S.sheet = { type: "share" }; return render();
     case "prefs": S.menu = false; S.sheet = { type: "prefs" }; return render();
     case "theme": return cambiarTema(() => { S.theme = k; LS.set("theme", k); });
-    case "logout": return doLogout();
+    case "logout": return doLogout(false);
+    case "logoutYa": return doLogout(true);
     case "repair": el.disabled = true; el.textContent = "Reparando…"; return repairApp();
     case "voice": return toggleVoice();
     case "cancelVoice": return cancelListening();
@@ -1937,7 +1946,17 @@ async function doLogin() {
   S.loginBusy = false;
   render();
 }
-async function doLogout() {
+let saliendo = false;
+async function doLogout(igualmente) {
+  if (saliendo) return;
+  // Sin conexión, cerrar sesión borra la copia local y con ella lo que aún no se ha subido: se avisa antes.
+  if (!igualmente) {
+    saliendo = true;
+    const ok = await DB.subirPendiente(3000);
+    saliendo = false;
+    if (!ok) { S.logoutAviso = true; return render(); }
+  }
+  S.logoutAviso = false;
   S.menu = false; S.sheet = null; S.live = false; clearSnap();
   stopData();
   S.phase = "login"; render();
@@ -2104,7 +2123,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const SNAP_KEY = "compra.snap";
 let snapT = null;
 function saveSnap() {
-  if (!S.live || !S.me) return;
+  if (!S.live || !S.me || DB.sinRecordar()) return; // sin «Recordarme» no se deja copia en el dispositivo
   clearTimeout(snapT);
   snapT = setTimeout(() => {
     try { localStorage.setItem(SNAP_KEY, JSON.stringify({ me: S.me, stores: S.stores, products: S.products, pending: S.pending, today: S.today, t: Date.now() })); } catch (e) {}
@@ -2130,7 +2149,7 @@ const mark = (k) => { if (!(k in bootT)) bootT[k] = Math.round(performance.now()
 try { localStorage.removeItem("compra.boot"); } catch (e) {} // ya no se enseñan los tiempos del arranque
 async function boot() {
   applyTheme();
-  if (isConfigured()) loadSnap();
+  if (isConfigured() && !DB.sinRecordar()) loadSnap(); else clearSnap();
   render();
   if (!isConfigured()) { S.phase = "setup"; return render(); }
   // Si a los 8 s Firebase aún no está listo, se dice en qué paso va y se ofrece reparar.
@@ -2151,6 +2170,8 @@ async function boot() {
       if (!S.live) { S.live = true; S.phase = "app"; startData(); }
     } else {
       S.live = false; clearSnap();
+      // Sin sesión: lo que se tocara durante el arranque no se sube luego, y el historial se volverá a pedir entero.
+      DB.descartarPendientes(); DB.olvidarHistorial();
       stopData();
       S.me = ""; S.meKey = ""; S.phase = "login";
     }

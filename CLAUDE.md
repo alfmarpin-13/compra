@@ -14,7 +14,7 @@ App web instalable (PWA) para la lista de la compra de casa, compartida en tiemp
 - **Hosting:** GitHub Pages en `https://alfmarpin-13.github.io/compra/`. Todas las rutas son relativas, porque la app vive en un subdirectorio.
 - **Backend:** Firebase, en el plan gratuito Spark.
   - **Firebase Auth**, solo con email y contraseña. Se inicializa con `initializeAuth` (persistencia IndexedDB/local/sesión) y **sin** `popupRedirectResolver`: `getAuth()` carga un iframe de authDomain antes de dar la sesión y en el iPhone tardaba 40-50 s.
-  - **Cloud Firestore**, con caché persistente local (`persistentLocalCache`) para que funcione sin conexión y sincronice al volver. Se usa `persistentSingleTabManager({ forceOwnership: true })` y `experimentalForceLongPolling: true` porque en el iPhone con datos móviles el multipestaña y el streaming provocaban arranques de 40-50 s.
+  - **Cloud Firestore**, con caché persistente local (`persistentLocalCache`) para que funcione sin conexión y sincronice al volver. Se usa `persistentSingleTabManager({ forceOwnership: true })` **solo en la app instalada y en el iPhone/iPad** (en el ordenador, `persistentMultipleTabManager()`: con `forceOwnership` la primera pestaña dejaba de guardar sin avisar; v80) y `experimentalForceLongPolling: true` porque en el iPhone con datos móviles el multipestaña y el streaming provocaban arranques de 40-50 s.
   - SDK modular 10.14.1 **dentro de la app** (`vendor/firebase/`, copiado del paquete npm oficial; solo se cambia la importación interna de gstatic por `./firebase-app.js`). Decisión de seguridad de Alfonso: la app no ejecuta código de servidores externos.
 - **Repositorio público.** No se sube ningún dato al repo. La configuración web de Firebase (apiKey, projectId…) no es secreta y puede ir en el código. La seguridad la dan las reglas de Firestore (sección 9).
 - **Idioma:** toda la interfaz en español de España.
@@ -25,7 +25,8 @@ App web instalable (PWA) para la lista de la compra de casa, compartida en tiemp
 - Solo dos usuarios: `alfonso` y `mariluz`.
 - En la pantalla de entrada se escribe el usuario a secas. Por dentro se traduce a un email ficticio: `alfonso@compra.app` y `mariluz@compra.app`.
 - Las cuentas las crea Alfonso a mano en la consola de Firebase. No hay registro, ni pantalla de alta, ni «olvidé mi contraseña».
-- Sesión persistente: «Recordarme en este iPhone» marcado por defecto, con `browserLocalPersistence`.
+- Sesión persistente: «Recordarme en este iPhone» marcado por defecto, con `browserLocalPersistence`. **Sin «Recordarme»** (`compra.remember` = «0»), no queda nada en el dispositivo: ni `compra.snap` ni caché persistente de Firestore (`memoryLocalCache`), y al abrir no se pinta ninguna copia (v80).
+- Mientras arranca sin saber aún quién eres (sin copia que pintar), la cabecera y la barra van con `inert`; si resulta que no hay sesión, lo que estuviera esperando para guardarse se descarta (`DB.descartarPendientes()`).
 - **Sin sesión no se muestra ningún dato**, aunque alguien tenga la URL.
 - Para saber quién soy: la parte del email antes de la `@`, con la primera letra en mayúscula.
 - **En pantalla, Mariluz se llama «Ilu»** (decisión de Alfonso). Por dentro todo sigue igual: la cuenta `mariluz@compra.app`, el valor «Mariluz» guardado en `addedBy`/`checkedBy`/`createdBy` y las reglas. Solo cambia lo que se ve, con `nombre()` de `js/data.js` (`MOSTRAR`), y al entrar vale escribir «ilu» o «mariluz» (`ALIAS_LOGIN`).
@@ -293,7 +294,8 @@ Alfonso pidió hermeticidad total (v48). Lo que hay y por qué; no lo relajes si
 - **CSP en `<meta>`** (`index.html`): `script-src 'self' 'wasm-unsafe-eval'`, sin scripts en línea (el tema va en `js/tema.js`), `connect-src` solo a Firestore, Identity Toolkit, Secure Token y Hugging Face, `img-src` admite `www.google.com` (Firestore lo usa para comprobar la conexión), `object-src`/`frame-src`/`base-uri` cerrados. `style-src` necesita `'unsafe-inline'` por los `style=""` de las plantillas. Si se añade un servicio nuevo, hay que añadirlo aquí.
 - **Sin marcos:** `js/tema.js` no deja abrir la app dentro de otra web (GitHub Pages no permite la cabecera `frame-ancestors`).
 - **Todo texto que venga de los datos pasa por `esc()`** antes de ir al HTML, también los identificadores en atributos.
-- **Cerrar sesión** borra la copia local de Firestore (IndexedDB) y `compra.snap`, y recarga.
+- **Cerrar sesión** borra la copia local de Firestore (IndexedDB), `compra.snap` y `compra.histSync` (sin esa marca, el historial se vuelve a pedir entero: 12 meses), y recarga. Antes espera hasta 3 s a que se suba lo pendiente; si no hay conexión, avisa «Cerrar sesión igualmente» en lugar de perderlo.
+- `?vozhost=` (modelo de voz desde otro servidor, para pruebas) solo funciona en `localhost`. El worker de voz se carga con `?v=` de la versión.
 - **Fuera del código (lo hace Alfonso en las consolas):** clave de API restringida al dominio y a las tres APIs, alta de cuentas desactivada, protección contra enumeración de correos, contraseñas largas, verificación en dos pasos en Google y GitHub. **No hay copia de seguridad** (decisión de Alfonso): nada de workflows ni cuentas de servicio.
 
 ## 10. Lo que NO hay que copiar del prototipo

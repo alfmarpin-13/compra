@@ -17,7 +17,7 @@ env.backends.onnx.wasm.numThreads = 1; // GitHub Pages no permite el aislamiento
 env.backends.onnx.wasm.proxy = false;
 // Para las pruebas: el modelo puede venir de otro servidor con la misma estructura que Hugging Face.
 const qs = new URL(self.location.href).searchParams;
-if (qs.get("host")) env.remoteHost = qs.get("host");
+if (qs.get("host") && self.location.hostname === "localhost") env.remoteHost = qs.get("host");
 
 let loading = null, proc, tok, model, sp;
 const prog = {}; // bytes descargados por archivo
