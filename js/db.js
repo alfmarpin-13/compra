@@ -10,6 +10,19 @@ const BASE = new URL("../vendor/firebase/", import.meta.url).href;
 export const FIREBASE_URLS = [`${BASE}firebase-app.js`, `${BASE}firebase-auth.js`, `${BASE}firebase-firestore.js`];
 
 let A, F, auth, db;
+// ¿La copia local de Firestore se guarda en el dispositivo? Si no (sin «Recordarme» o el navegador no la deja),
+// el historial se pide entero al servidor, porque no hay nada guardado de la vez anterior.
+let persistente = false;
+const REMEMBER_KEY = "compra.remember";
+/** ¿Se entró sin «Recordarme»? Entonces no se deja nada guardado en el dispositivo. */
+export const sinRecordar = () => { try { return localStorage.getItem(REMEMBER_KEY) === "0"; } catch (e) { return false; } };
+/** La app instalada en la pantalla de inicio o un iPhone/iPad: una sola pestaña, y se fuerza (ver connect). */
+const unaPestana = () => {
+  try {
+    return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches
+      || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  } catch (e) { return true; }
+};
 
 export async function connect(config) {
   const [appMod, authMod, fsMod] = await Promise.all(FIREBASE_URLS.map((u) => import(u)));
@@ -21,13 +34,18 @@ export async function connect(config) {
   auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.browserSessionPersistence] });
   try {
     // En el iPhone con datos móviles, la conexión «en streaming» de Firestore puede quedarse colgada y tardar
-    // 30-60 s en pasar a long polling: se usa long polling desde el principio. Y caché de una sola pestaña
-    // (forceOwnership) para no esperar a coordinarse con pestañas que en la app instalada no existen.
+    // 30-60 s en pasar a long polling: se usa long polling desde el principio. En la app instalada y en el
+    // iPhone, caché de una sola pestaña (forceOwnership) para no esperar a coordinarse con pestañas que no
+    // existen; en el ordenador, varias pestañas (con forceOwnership la primera dejaba de guardar sin avisar).
+    // Sin «Recordarme», la caché va solo en memoria: no queda nada en el dispositivo al cerrar.
+    const tabManager = unaPestana() ? F.persistentSingleTabManager({ forceOwnership: true }) : F.persistentMultipleTabManager();
+    persistente = !sinRecordar();
     db = F.initializeFirestore(app, {
       experimentalForceLongPolling: true,
-      localCache: F.persistentLocalCache({ tabManager: F.persistentSingleTabManager({ forceOwnership: true }) }),
+      localCache: persistente ? F.persistentLocalCache({ tabManager }) : F.memoryLocalCache(),
     });
   } catch (e) {
+    persistente = false;
     console.warn("Sin caché persistente", e);
     db = F.getFirestore(app);
   }
@@ -39,12 +57,21 @@ export const whoFromEmail = (email) => { const u = String(email || "").split("@"
 
 export function onUser(cb) { return A.onAuthStateChanged(auth, cb); }
 export async function login(user, pass, remember) {
+  try { localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0"); } catch (e) {}
   await A.setPersistence(auth, remember ? A.browserLocalPersistence : A.browserSessionPersistence);
   return A.signInWithEmailAndPassword(auth, emailFor(user), pass);
+}
+/** ¿Quedan cambios sin subir? Espera hasta `ms` a que se suban; devuelve true si ya no queda nada pendiente. */
+export async function subirPendiente(ms = 3000) {
+  if (!db) return true;
+  try { return await Promise.race([F.waitForPendingWrites(db).then(() => true), new Promise((r) => setTimeout(() => r(false), ms))]); }
+  catch (e) { return true; }
 }
 /** Cierra la sesión y borra del dispositivo la copia local de Firestore (lista, despensa, historial),
  *  para que no quede nada legible en el iPhone. Después hay que recargar la app. */
 export async function logout() {
+  olvidarHistorial();
+  try { localStorage.removeItem(REMEMBER_KEY); } catch (e) {}
   try { await A.signOut(auth); } catch (e) {}
   try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { console.warn("No se pudo borrar la caché local", e); }
 }
@@ -118,6 +145,8 @@ function seedStores() {
 
 /* ---------------- Historial (carga incremental) ---------------- */
 const HIST_KEY = "compra.histSync";
+/** Sin la copia local (al cerrar sesión se borra), el historial no puede pedir «solo lo nuevo»: se olvida la marca. */
+export const olvidarHistorial = () => { try { localStorage.removeItem(HIST_KEY); } catch (e) {} };
 /**
  * Devuelve lo tachado antes de hoy en los últimos 12 meses.
  * Lee primero de la caché local y luego pide al servidor solo lo nuevo desde la última vez,
@@ -129,11 +158,13 @@ export async function loadHistory() {
   const range = (from) => F.query(col, F.where("checkedAt", ">=", F.Timestamp.fromMillis(from)), F.where("checkedAt", "<", F.Timestamp.fromMillis(today)));
   const map = new Map();
   const add = (s) => s.docs.forEach((d) => { const i = itemFrom(d); if (i.checked) map.set(i.id, i); else map.delete(i.id); });
-  try { add(await F.getDocsFromCache(range(cutoff))); } catch (e) { /* caché vacía */ }
+  let enCache = 0;
+  try { const c = await F.getDocsFromCache(range(cutoff)); enCache = c.size; add(c); } catch (e) { /* caché vacía */ }
   let last = 0;
   try { last = +localStorage.getItem(HIST_KEY) || 0; } catch (e) {}
-  // Margen de 3 días para lo que el otro teléfono tachó sin conexión y subió tarde.
-  const from = last ? Math.max(cutoff, last - 3 * 864e5) : cutoff;
+  // Margen de 3 días para lo que el otro teléfono tachó sin conexión y subió tarde. Si la caché no guarda nada
+  // (recién entrado, caché en memoria o borrada), se piden los 12 meses: si no, el historial se quedaba en 3 días.
+  const from = last && persistente && enCache ? Math.max(cutoff, last - 3 * 864e5) : cutoff;
   try {
     add(await F.getDocsFromServer(range(from)));
     try { localStorage.setItem(HIST_KEY, String(today)); } catch (e) {}
@@ -141,16 +172,17 @@ export async function loadHistory() {
   return [...map.values()].filter((i) => i.checkedAt && i.checkedAt >= cutoff && i.checkedAt < today);
 }
 
-/** Borra de forma perezosa lo tachado hace más de 12 meses. */
+/** Borra de forma perezosa lo tachado hace más de 12 meses. Devuelve true si se ha podido comprobar. */
 export async function pruneHistory() {
   const cutoff = Date.now() - 365 * 864e5;
   try {
     const s = await F.getDocs(F.query(F.collection(db, "items"), F.where("checkedAt", "<", F.Timestamp.fromMillis(cutoff)), F.limit(400)));
-    if (s.empty) return;
+    if (s.empty) return true;
     const b = F.writeBatch(db);
     s.docs.forEach((d) => b.delete(d.ref));
     await b.commit();
-  } catch (e) { console.warn("No se pudo limpiar el historial", e); }
+    return true;
+  } catch (e) { console.warn("No se pudo limpiar el historial", e); return false; }
 }
 
 /* ---------------- Escritura ----------------
@@ -181,6 +213,11 @@ const SERVER = { __server: true };
 let readyResolve;
 const ready = new Promise((r) => (readyResolve = r));
 export const markReady = () => readyResolve();
+/** Espera a que haya Firebase y sesión (para leer el historial sin adelantarse al arranque). */
+export const whenReady = () => ready;
+// Lo que se tocó antes de saber quién eres y resulta que no hay sesión no se sube después con otra cuenta.
+let gen = 0;
+export const descartarPendientes = () => { gen++; };
 function conv(data) {
   if (!data) return data;
   const o = {};
@@ -197,7 +234,9 @@ export const newId = () => { const a = crypto.getRandomValues(new Uint8Array(20)
 /** Devuelve una promesa que dice si se ha guardado todo (true) o no (false). */
 export function batch(ops) {
   ops = ops.map(recorta);
+  const g = gen;
   return ready.then(() => {
+    if (g !== gen) return false;
     const commits = [];
     for (let i = 0; i < ops.length; i += 450) {
       const b = F.writeBatch(db);

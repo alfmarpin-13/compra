@@ -6,6 +6,8 @@
 // Detector de voz por energía: sabe si has hablado, para solo tras un silencio y recorta los silencios
 // antes de transcribir. Si no has dicho nada, ni siquiera se transcribe (Whisper se inventa frases con el silencio).
 
+import { APP_VERSION } from "./version.js";
+
 const RATE = 16000;
 export const SILENCE_MS = 2000;  // silencio tras hablar para terminar solo (pausas entre cosas, sin cortar)
 export const NOTHING_MS = 8000;  // sin hablar en este tiempo, se para
@@ -19,7 +21,10 @@ let onProgress = null;
 function getWorker() {
   if (worker) return worker;
   const u = new URL("./voz-worker.js", import.meta.url);
-  const host = new URLSearchParams(location.search).get("vozhost");
+  // Con la versión en la URL, nunca se mezcla un worker de otra versión que hubiera quedado en una caché.
+  u.searchParams.set("v", APP_VERSION);
+  // Para las pruebas, el modelo puede venir de otro servidor; solo en el ordenador de pruebas, nunca en la app publicada.
+  const host = location.hostname === "localhost" ? new URLSearchParams(location.search).get("vozhost") : null;
   if (host) u.searchParams.set("host", host);
   worker = new Worker(u, { type: "module" });
   worker.onmessage = (e) => {
