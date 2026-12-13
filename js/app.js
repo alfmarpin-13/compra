@@ -349,6 +349,7 @@ function renderInner() {
   if (!sameView) render.prevView = render.view;
   render.view = viewKey;
   placeLens();
+  chipsFade();
   render.instant = false;
   if (S.phase === "app") requestAnimationFrame(() => document.documentElement.classList.add("ready"));
 }
@@ -1485,6 +1486,13 @@ root.addEventListener("contextmenu", (e) => {
   e.preventDefault(); clearTimeout(lp); lpFired = true;
   if (t.dataset.act === "ptoggle") openPEdit(t.dataset.k); else openEdit(t.dataset.id);
 });
+// El borde derecho de la barra de tiendas solo se difumina si queda algo más a la derecha (v83).
+function chipsFade() {
+  for (const c of root.querySelectorAll(".chips")) c.classList.toggle("more", c.scrollLeft + c.clientWidth < c.scrollWidth - 2);
+}
+root.addEventListener("scroll", (e) => { if (e.target.classList && e.target.classList.contains("chips")) chipsFade(); }, true);
+window.addEventListener("resize", chipsFade);
+if (document.fonts) document.fonts.ready.then(chipsFade);
 // En el ordenador, la rueda del ratón desplaza en horizontal la barra de tiendas.
 root.addEventListener("wheel", (e) => {
   const c = e.target.closest(".chips, .sug");

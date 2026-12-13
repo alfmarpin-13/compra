@@ -2,6 +2,9 @@
 
 La versión de la app se ve en Opciones, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
 
+## v83 · 13/12/2026
+- La barra de tiendas solo difumina su borde derecho cuando queda algo más a la derecha; si caben todas, o al llegar al final, se ve normal.
+
 ## v82 · 13/12/2026
 - Limpieza: fuera el menú de tres puntos y la hoja de Preferencias antiguos, los estilos de pestañas descartados, animaciones y variables sin uso (unas 120 líneas). El worker de voz usa la misma distancia de edición que el resto de la app.
 - La franja roja de error se quita al tocarla o sola a los 10 s.

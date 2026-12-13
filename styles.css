@@ -107,7 +107,8 @@ input[type="search"]::-webkit-search-cancel-button,input[type="search"]::-webkit
 .tabs-a .htab.on .htl>span{padding-left:8px}
 
 /* ---------- Barra de tiendas ---------- */
-.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 20px 10px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);overscroll-behavior-x:contain}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 20px 10px;scrollbar-width:none;overscroll-behavior-x:contain}
+.chips.more{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
 .chips::-webkit-scrollbar{display:none}
 .chip{position:relative;height:34px;border-radius:8px;padding:0 14px;border:1px solid var(--outline);color:var(--ink);font:500 14px/20px var(--fb);display:inline-flex;align-items:center;gap:7px;white-space:nowrap;flex:none;background:var(--ground)}
 .chip::after{content:"";position:absolute;inset:-6px -3px}
