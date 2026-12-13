@@ -71,7 +71,21 @@ const storeName = (id) => storeById(id)?.name || GENERIC;
 const productById = (id) => (id ? S.products.find((p) => p.id === id) || null : null);
 const productByKey = (k) => S.products.find((p) => p.nameKey === k) || null;
 const productOf = (i) => productById(i.productId) || productByKey(nameKey(i.name));
-const pendingFor = (p) => pendVista().find((i) => i.productId === p.id || nameKey(i.name) === p.nameKey);
+/** Lo pendiente de un producto. Con un índice (por id y por nombre) que se rehace solo cuando cambia lo pendiente:
+ *  antes se recorría la lista entera por cada producto de la despensa en cada pintado (v81). */
+let pfIdx = null, pfRef = {};
+const pendingFor = (p) => {
+  const t = [...ticking.keys(), "/", ...unticking.keys()].join();
+  if (!pfIdx || pfRef.p !== S.pending || pfRef.d !== S.today || pfRef.t !== t) {
+    pfIdx = new Map(); pfRef = { p: S.pending, d: S.today, t };
+    for (const i of pendVista()) {
+      if (i.productId && !pfIdx.has(i.productId)) pfIdx.set(i.productId, i);
+      const k = "k:" + nameKey(i.name);
+      if (!pfIdx.has(k)) pfIdx.set(k, i);
+    }
+  }
+  return pfIdx.get(p.id) || pfIdx.get("k:" + p.nameKey);
+};
 const currentStore = () => storeById(S.store);
 /** Lo que es «de» una tienda para su filtro: lo asignado a ella y, si es de especialidad, lo de sus categorías. */
 function propios(st, pv) {
@@ -79,12 +93,17 @@ function propios(st, pv) {
   return pv.filter((i) => i.storeId === st.id || (cats && i.storeId == null && cats.includes(i.category)));
 }
 const visible = (rows) => rows.filter((i) => inStore(i, currentStore(), S.stores));
-const sortAdded = (a, b) => (a.addedAt || 0) - (b.addedAt || 0) || a.name.localeCompare(b.name, "es");
+// Comparadores en español creados una vez (localeCompare con idioma crea uno en cada llamada).
+const COL = new Intl.Collator("es"), COLB = new Intl.Collator("es", { sensitivity: "base" });
+const sortAdded = (a, b) => (a.addedAt || 0) - (b.addedAt || 0) || COL.compare(a.name, b.name);
 
 /* ---------- Os toca reponer (5.8) ---------- */
-let statsCache = null;
+// Se recalcula solo cuando cambian el historial, lo de hoy, la despensa o el día (antes, en cada pintado).
+let statsCache = null, statsRef = {};
 function purchaseStats() {
-  if (statsCache) return statsCache;
+  const dia = dayKey(Date.now());
+  if (statsCache && statsRef.h === S.history && statsRef.t === S.today && statsRef.p === S.products && statsRef.n === S.products.length && statsRef.d === dia) return statsCache;
+  statsRef = { h: S.history, t: S.today, p: S.products, n: S.products.length, d: dia };
   const byKey = new Map();
   for (const i of [...S.history, ...S.today]) {
     if (!i.checkedAt) continue;
@@ -137,7 +156,7 @@ function keep(key, html) {
 /** Como keep, pero el aria-hidden del elemento raíz puede cambiar sin repasar el resto (cambio de pestaña). */
 function keepPane(key, html) {
   const ah = (html.match(/aria-hidden="(true|false)"/) || [])[1];
-  const base = html.replace(/aria-hidden="(true|false)"/, 'aria-hidden="?"');
+  const base = html.replace(/aria-hidden="(true|false)"( inert)?/, 'aria-hidden="?"');
   if (keepMemo.get(key) === base) return `<i data-keep="${key}" data-ahv="${ah}"></i>`;
   keepMemo.set(key, base);
   return html;
@@ -164,8 +183,10 @@ function morphChildren(from, to) {
       if (!x) { keepMiss = true; continue; } // no está: se repinta entero (ver renderInner), sin quitar nada aquí
       keyed.delete(y.dataset.keep);
       if (y.dataset.cls !== undefined && x.className !== y.dataset.cls) x.className = y.dataset.cls;
-      if (y.dataset.ah !== undefined) { if (y.dataset.ah) x.setAttribute("aria-hidden", "true"); else x.removeAttribute("aria-hidden"); }
-      if (y.dataset.ahv !== undefined && x.getAttribute("aria-hidden") !== y.dataset.ahv) x.setAttribute("aria-hidden", y.dataset.ahv);
+      // Lo que queda tapado (la otra página, la pantalla de debajo) también es «inert»: ni se enfoca ni se toca,
+      // y las flechas ⌃ ⌄ del teclado del iPhone no saltan a sus campos (v81).
+      if (y.dataset.ah !== undefined) { x.toggleAttribute("inert", !!y.dataset.ah); if (y.dataset.ah) x.setAttribute("aria-hidden", "true"); else x.removeAttribute("aria-hidden"); }
+      if (y.dataset.ahv !== undefined) { x.toggleAttribute("inert", y.dataset.ahv === "true"); if (x.getAttribute("aria-hidden") !== y.dataset.ahv) x.setAttribute("aria-hidden", y.dataset.ahv); }
       if (x === cur) cur = cur.nextSibling; else from.insertBefore(x, cur);
       continue;
     }
@@ -209,7 +230,14 @@ function flipScope() {
 function flipSnapshot() {
   const m = new Map();
   if (REDUCE.matches) return m;
-  for (const el of flipScope()) if (!m.has(el.dataset.key)) m.set(el.dataset.key, { r: el.getBoundingClientRect(), el });
+  // Se guardan todas las claves (para no tomar por «nuevo» lo que entra desde abajo), pero el sitio solo de lo
+  // que se ve: lo de fuera de la pantalla ni se anima ni deja fantasma (v81; con 300 productos se hacían 150 copias).
+  const vh = innerHeight;
+  for (const el of flipScope()) {
+    if (m.has(el.dataset.key)) continue;
+    const r = el.getBoundingClientRect();
+    m.set(el.dataset.key, r.bottom > 0 && r.top < vh ? { r, el } : { r: null, el });
+  }
   return m;
 }
 function flipPlay(before, sameView) {
@@ -221,6 +249,7 @@ function flipPlay(before, sameView) {
     seen.add(k);
     const prev = before.get(k);
     if (prev) {
+      if (!prev.r) continue;
       const r = el.getBoundingClientRect();
       const dx = prev.r.left - r.left, dy = prev.r.top - r.top;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 420, easing: SPRING });
@@ -231,8 +260,9 @@ function flipPlay(before, sameView) {
   if (fresh.length && fresh.length <= 3) for (const el of fresh) el.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: SPRING });
   if (!sameView) return;
   // Lo que ya no está se desvanece en su sitio.
-  for (const [k, prev] of before) {
-    if (seen.has(k) || !prev.r.width) continue;
+  const gone = [...before].filter(([k, prev]) => !seen.has(k) && prev.r && prev.r.width);
+  if (gone.length > 12) return; // muchos a la vez (un filtro, una búsqueda): sin fantasmas
+  for (const [, prev] of gone) {
     const g = prev.el.cloneNode(true);
     g.removeAttribute("data-key"); g.removeAttribute("data-flip"); g.setAttribute("aria-hidden", "true");
     Object.assign(g.style, { position: "fixed", left: prev.r.left + "px", top: prev.r.top + "px", width: prev.r.width + "px", height: prev.r.height + "px", margin: "0", zIndex: "4", pointerEvents: "none" });
@@ -261,7 +291,6 @@ function showFatal(msg) {
 window.addEventListener("error", (e) => showFatal((e.message || "error") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "")));
 window.addEventListener("unhandledrejection", (e) => showFatal("Promesa: " + (e.reason && (e.reason.code || e.reason.message) || e.reason)));
 function renderInner() {
-  statsCache = null;
   applyTheme();
   // Si la tienda abierta se queda sin artículos suyos (porque se tachan, se borran o se quitan desde la despensa),
   // su filtro desaparece y se vuelve a «Todas» sola. Si se abrió ya vacía (desde Tiendas), se respeta.
@@ -300,7 +329,7 @@ function renderInner() {
       // Si solo cambia si está debajo o arriba, se conserva la pantalla y se cambia solo su clase.
       if (keepMemo.get("scr-" + v) === x) return `<i data-keep="${v}" data-cls="${cls}" data-ah="${v !== top ? 1 : ""}"></i>`;
       keepMemo.set("scr-" + v, x);
-      return x.replace('<div class="scr"', `<div ${v !== top ? 'aria-hidden="true" ' : ""}class="${cls}"`);
+      return x.replace('<div class="scr"', `<div ${v !== top ? 'aria-hidden="true" inert ' : ""}class="${cls}"`);
     }).join("");
   }
   if (S.phase === "app") {
@@ -467,8 +496,8 @@ function vChips() {
   </div>`;
 }
 // Categorías por orden alfabético (Otros al final) y, dentro de cada una, por nombre (decisión de Alfonso).
-const CATS_AZ = [...CATS].sort((a, b) => (a.k === "otros") - (b.k === "otros") || a.l.localeCompare(b.l, "es"));
-const byName = (a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" });
+const CATS_AZ = [...CATS].sort((a, b) => (a.k === "otros") - (b.k === "otros") || COL.compare(a.l, b.l));
+const byName = (a, b) => COLB.compare(a.name, b.name);
 function groupRows(rows) {
   const by = {};
   rows.forEach((r) => (by[CAT[r.category] ? r.category : "otros"] ||= []).push(r));
@@ -516,7 +545,7 @@ function vList() {
       if (S.checkedOpen) body += `${block(done, "done")}<p class="donehint" data-key="donehint">Toca uno para devolverlo a la lista. Mañana pasa solo al historial.</p>`;
     }
   }
-  return `<div class="pane folder" data-key="pane-list" aria-hidden="${curTab() === "pantry"}">
+  return `<div class="pane folder" data-key="pane-list" aria-hidden="${curTab() === "pantry"}"${curTab() === "pantry" ? " inert" : ""}>
       ${vChips()}
       <div class="list">${stale}${body}</div>
     </div>`;
@@ -549,7 +578,7 @@ function yaApuntado() {
     ? S.products.map((p) => ({ id: p.id, name: p.name, key: p.nameKey || nameKey(p.name) }))
     : pendVista().map((i) => ({ id: i.id, name: i.name, key: nameKey(i.name) }));
   return rows.map((r) => [sugScore(q, r.key), r]).filter(([d]) => d <= 0.34)
-    .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "es")).slice(0, 6).map((x) => x[1]);
+    .sort((a, b) => a[0] - b[0] || COL.compare(a[1].name, b[1].name)).slice(0, 6).map((x) => x[1]);
 }
 function sugChoices() {
   const q = singAll(norm(S.draft));
@@ -558,7 +587,7 @@ function sugChoices() {
   const score = (p) => sugScore(q, p.nameKey);
   const ok = S.products.map((p) => [score(p), p]).filter(([d, p]) => d <= 0.34 && !pendingFor(p));
   const dueSet = new Set(due.map((p) => p.id));
-  ok.sort((a, b) => (dueSet.has(b[1].id) - dueSet.has(a[1].id)) || a[0] - b[0] || a[1].name.localeCompare(b[1].name, "es"));
+  ok.sort((a, b) => (dueSet.has(b[1].id) - dueSet.has(a[1].id)) || a[0] - b[0] || COL.compare(a[1].name, b[1].name));
   return ok.map((x) => x[1]).slice(0, 8);
 }
 function vSug() {
@@ -653,10 +682,10 @@ function vPTile(p) {
 const pblock = (rows, key) => (S.layouts.pantry === "grid" ? `<div class="tgrid" data-key="${key}">${rows.map(vPTile).join("")}</div>` : `<div class="card pcard" data-key="${key}">${rows.map(vPantryRow).join("")}</div>`);
 function vPantry() {
   const q = singAll(norm(S.pantryQ));
-  const all = [...S.products].sort((a, b) => a.name.localeCompare(b.name, "es"));
+  const all = [...S.products].sort((a, b) => COL.compare(a.name, b.name));
   const list = all.filter((p) => !q || singAll(p.nameKey).includes(q) || (q.length >= 4 && matchProduct(q, [p])));
   const due = q ? [] : dueList();
-  return `<div class="pane folder" data-key="pane-pantry" aria-hidden="${curTab() !== "pantry"}">
+  return `<div class="pane folder" data-key="pane-pantry" aria-hidden="${curTab() !== "pantry"}"${curTab() !== "pantry" ? " inert" : ""}>
    <div class="srow2"><label class="srch">${ic("search", 18)}<input id="pq" type="search" value="${esc(S.pantryQ)}" placeholder="Buscar entre ${plural(S.products.length, "producto", "productos")}" aria-label="Buscar en la despensa" autocomplete="off">${borrarBusqueda("pq", S.pantryQ)}</label></div>
    <div class="pad">
     ${due.length ? `<div class="cath sec2" data-key="due-h"><span class="cico" style="--cl:var(--ink);--cd:var(--ink)">${ic("rotate-ccw", 16)}</span><span class="catl">Os toca reponer</span><button class="tbtn" data-act="review1">Repasar</button></div>${pblock(due.slice(0, S.layouts.pantry === "grid" ? 6 : 5), "due")}` : ""}
@@ -1715,12 +1744,13 @@ root.addEventListener("touchmove", (e) => {
   }
   const allowed = (dx < 0 && sw.idx === 0) || (dx > 0 && sw.idx === 1);
   sw.dx = allowed ? Math.max(-sw.w, Math.min(sw.w, dx)) : dx * 0.2; // resistencia en los extremos
-  sw.el.style.transition = "none";
-  sw.el.style.transform = `translateX(${-sw.idx * sw.w + sw.dx}px)`;
+  // Una escritura por fotograma, como en los demás gestos (v81).
+  if (!sw.raf) { const s1 = sw; s1.raf = requestAnimationFrame(() => { s1.raf = 0; s1.el.style.transition = "none"; s1.el.style.transform = `translateX(${-s1.idx * s1.w + s1.dx}px)`; }); }
 }, { passive: true });
 root.addEventListener("touchend", () => {
   if (!sw) return;
   const s0 = sw; sw = null;
+  if (s0.raf) { cancelAnimationFrame(s0.raf); s0.raf = 0; }
   if (!s0.drag) return;
   lpFired = true; // que el arrastre no tache nada
   setTimeout(() => (lpFired = false), 50);
@@ -2108,14 +2138,16 @@ root.addEventListener("mousedown", (e) => { if (e.target.closest(".dk-send, .scl
 root.addEventListener("touchstart", (e) => { if (e.target.closest(".dk-send")) e.preventDefault(); }, { passive: false });
 if (vv) { vv.addEventListener("resize", fitViewport); vv.addEventListener("scroll", fitViewport); }
 
-let lastDay = dayKey(Date.now());
-function checkDay() {
-  const d = dayKey(Date.now());
-  if (d !== lastDay && sub) { lastDay = d; sub.refreshDay(); refreshHistory(); }
-  else render();
+// Cada minuto se mira si ha cambiado el día (lo de hoy pasa al historial). Sin cambio de día solo se repinta
+// una vez por hora («Os toca reponer» va por días) o al volver a la app; antes se repintaba todo cada minuto.
+let lastDay = dayKey(Date.now()), lastHour = Math.floor(Date.now() / 36e5);
+function checkDay(volver) {
+  const d = dayKey(Date.now()), h = Math.floor(Date.now() / 36e5);
+  if (d !== lastDay && sub) { lastDay = d; lastHour = h; sub.refreshDay(); refreshHistory(); }
+  else if (volver === true || h !== lastHour) { lastHour = h; render(); }
 }
 setInterval(checkDay, 60000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkDay(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkDay(true); });
 
 /* ---------- Arranque instantáneo, con vigilante y reparación ----------
    Se guarda en el iPhone una copia de lo último que se mostró (solo para pintar al abrir; no es la base
