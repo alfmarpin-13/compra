@@ -82,7 +82,7 @@ Mismo diseño que el prototipo. Resumen:
    - **Pestañas «Lista» y «Despensa» en la cabecera, con icono:** la cesta (logo) es la Lista y la estantería, la Despensa. La activa se abre y muestra su nombre, con una pastilla lima que se desliza de una a otra. Nada de títulos grandes ni subrayados. No son pantallas aparte. Lista y Despensa son dos páginas una al lado de la otra: al arrastrar a izquierda o derecha se ve llegar la otra y al soltar se coloca con muelle. Sin zoom (ni doble toque ni dos dedos).
    - **Barra inferior fija:** «Añadir» (sin «+»: el texto escrito empieza justo donde pone «Añadir»; al escribir la pastilla no cambia de color, decisiones de Alfonso) y, a la derecha, el botón redondo del micrófono (solo el icono), que se queda siempre. Al tocar «Añadir», esa misma pastilla se convierte en el campo de escribir (no se cambia por otra barra) y sube con el teclado, pegada a él (2 px; encima del teclado el iPhone pone su barra de flechas ⌃ ⌄ ✓, que una web no puede quitar); dentro solo hay una flecha para añadir. Se cierra tocando fuera o bajando el teclado. El micro, al tocarlo, se ensancha con fluidez hasta ocupar la barra («Escuchando… toca para terminar») y a la izquierda queda solo un botón redondo para cancelar; la barra no cambia de tamaño ni de sitio.
 3. **Despensa** (pestaña junto a «Lista», misma cabecera).
-   - **Buscador.** «+ Añadir» de la barra abre el mismo campo de escribir que la lista (y el micro igual): mismo intérprete y misma hoja «Esto es lo que he entendido», pero guarda solo en la despensa, sin apuntar en la lista, y marca lo que ya estaba. La ficha completa de un producto se abre manteniéndolo pulsado.
+   - **Buscador.** «Añadir» de la barra abre el mismo campo de escribir que la lista (y el micro igual): mismo intérprete y misma hoja «Esto es lo que he entendido», pero guarda solo en la despensa, sin apuntar en la lista, y marca lo que ya estaba. La ficha completa de un producto se abre manteniéndolo pulsado.
    - **Buscador** en forma de pastilla: «Buscar entre N productos». Con texto escrito sale sola una X para borrarlo (también en el buscador del Historial).
    - **«Os toca reponer»**, con «Repasar» a la derecha.
    - **Todo el catálogo por categorías,** en casillas o lista según la vista elegida. Lo que ya está en la lista va resaltado con un check.
@@ -94,7 +94,7 @@ Mismo diseño que el prototipo. Resumen:
 
 ### Animaciones
 - Las hojas no oscurecen el fondo (decisión de Alfonso: iOS no deja oscurecer la franja de la hora en la app instalada); se separan con sombra.
-- Fluidas al estilo iOS, con curvas de muelle: hojas que suben y bajan, menú que se despliega desde su botón, pantallas que entran y salen por la derecha, cambio de pestaña deslizado y elementos de la lista que se recolocan. Sin animaciones si el iPhone tiene activado «Reducir movimiento».
+- Fluidas al estilo iOS, con curvas de muelle: hojas que suben y bajan, pantallas que entran y salen por la derecha, cambio de pestaña deslizado y elementos de la lista que se recolocan. Sin animaciones si el iPhone tiene activado «Reducir movimiento».
 - Avisos: pastilla compacta de una línea con «Deshacer» al lado; se va sola a los 3,5 s (decisión de Alfonso; antes 6 s).
 - **Hojas:** se cierran también deslizándolas hacia abajo (desde el asa o la cabecera, o desde el contenido si está arriba del todo): siguen al dedo y, pasado ~1/4 o con un golpe rápido, se van; si no, vuelven con muelle.
 - **Fluidez (v54; no lo rompas):**
@@ -127,13 +127,15 @@ El tipo se elige a mano al crear o editar la tienda (decisión de Alfonso, v61; 
 - Mantener pulsado (500 ms) abre su edición. En el ordenador, también con clic derecho o con un lápiz que aparece al pasar el ratón (solo en dispositivos con `hover`).
 
 ### 5.3 Añadir escribiendo
-- «+ Añadir» abre un campo sobre la barra inferior: «Escribe qué necesitas».
+- «Añadir» abre un campo sobre la barra inferior: «Escribe qué necesitas».
 - Mientras escribes, sugiere productos de la despensa: primero lo que «Os toca reponer» y luego lo que coincide. Al tocar una sugerencia se apunta, se borra lo escrito y el campo sigue abierto para lo siguiente. **Lo que ya está apuntado y coincide sale aparte, arriba, como «Ya en la lista»** (en la Despensa, «Ya en la despensa»), con un check y en lima suave, también con faltas (`yaApuntado()`; decisión de Alfonso, para no duplicar con otro nombre). Tocarlo avisa «X ya está en la lista» y borra lo escrito.
 - Se pueden escribir varios a la vez: «leche, pan de la panadería y pañales para la niña».
 - **Separadores:** comas, « y », « e », «también». Se ignoran muletillas como «me hace falta», «necesito», «apunta» o «hay que comprar».
 - **Interpretación de cada trozo:**
   - Se busca en la despensa tolerando faltas: distancia de edición normalizada de 0,26 o menos, singular o plural y sin tildes. Además, **cada palabra** con contenido (sin «de», «la»…) tiene que parecerse a la suya (≤ 0,34) y tiene que haber las mismas: una falta cambia letras, no palabras («pasta de dientes» no es «Pasta de lentejas»).
-  - «de/del/en + tienda» fija la tienda; se reconoce por el nombre o los alias de la tienda.
+  - «de/del/en + tienda» **al final del trozo** fija la tienda; se reconoce por el nombre o los alias de la tienda. El nombre propio vale también sin preposición («leche Mercadona»). Un alias que es una palabra corriente y no se parece al nombre (el «horno» de la Panadería) solo cuenta con artículo («del horno»), para que «papel de horno» o «pizza al horno» no sean la Panadería (`aliasComun()`, v79). Si lo escrito es tal cual un producto de la despensa, gana el producto y no se busca tienda.
+  - La categoría de un producto nuevo: manda una clave de varias palabras de `KW` («leche de almendra», «en lata»); si no hay, la primera palabra («yogur de fresa» → Lácteos, «zumo de naranja» → Bebidas); si no, la clave más larga.
+  - Nombres de 80 caracteres como mucho (tiendas, 40), que es lo que admiten las reglas; `DB.batch` recorta y, si el servidor rechaza una escritura, avisa «No se ha podido guardar…». Una categoría que la app no conoce se lee como «Otros».
   - «para la niña / de Lucía / del bebé» asigna la categoría Lucía.
   - «de/en cualquier súper / da igual dónde» fija «Cualquier súper».
   - Los números y las cantidades se descartan («dos pimientos» → Pimientos). **La app no guarda cantidades.**
@@ -159,7 +161,7 @@ El tipo se elige a mano al crear o editar la tienda (decisión de Alfonso, v61; 
   - **Pista de vocabulario:** antes del audio se le da a Whisper un texto con lo pendiente, los productos de la despensa (los más comprados primero, hasta ~200 tokens) y las tiendas, escrito como texto normal («Leche, pan de molde… Mercadona, Lidl, frutería. Para la niña.»). Sube mucho el acierto con esos nombres. Si la despensa no cabe entera, hay una **segunda pasada** con una pista corta que pone primero los productos que se parecen a lo entendido en la primera; el codificador del audio (lo caro) se calcula una sola vez y se reutiliza (hay que añadir `encoder_outputs` a `forward_params`, porque transformers.js lo descarta si no).
   - **Descarga:** el modelo (~77 MB) se baja de Hugging Face la primera vez que se usa el micro y el motor (~27 MB) de `vendor/`; quedan guardados en el dispositivo (cachés `transformers-cache` y `compra-voz-1`, que el service worker no borra al cambiar de versión). Mientras, se ve «Preparando el dictado… N %». Después funciona sin conexión.
   - **En pantalla:** mientras graba, el micro ensanchado dice «Escuchando… toca para terminar» y sale el cartel «Te escucho…» con unas barritas que siguen el volumen de la voz. **El cartel flota encima del contenido, justo sobre la barra, sin desplazar ni mover la lista** (decisión de Alfonso). Al terminar, «Entendiendo…» hasta que se abre la hoja. La X (o tocar fuera) cancela en cualquier momento, también mientras entiende.
-  - Lo dictado no trae comas fiables: el intérprete, solo para la voz, separa reconociendo productos de la despensa («leche pan de la panadería» → Leche, Pan en Panadería), perdona nombres de tienda mal oídos («lipercor», «frutiría») y muletillas deformadas al principio («abunta», «desecito»).
+  - Lo dictado no trae comas fiables: el intérprete, solo para la voz, separa reconociendo productos de la despensa («leche pan de la panadería» → Leche, Pan, que sale en la Panadería), perdona nombres de tienda mal oídos («lipercor», «frutiría») y muletillas deformadas al principio («abunta», «desecito»).
 - El texto dictado pasa por el mismo intérprete de 5.3 y siempre termina en la hoja de confirmación.
 - **Orden de tachado por voz:** «He comprado todo lo de Mercadona menos los huevos», y variantes como «ya tengo», «hemos cogido» o «excepto», abre la hoja **«Marcar como comprado»**. Lista los artículos que verías en esa tienda con casillas; las excepciones salen desmarcadas con «lo dejo pendiente». Al confirmar: «Se han tachado N artículos» con Deshacer, que los devuelve todos.
 - **Comprobación de disponibilidad:** el botón es siempre el del micrófono; **no hay botón «Dictar»** y **nunca se abre el campo de escribir por su cuenta** (decisiones de Alfonso). Si no hay permiso, no hay soporte o no llega nada, solo sale un aviso corto.
@@ -169,7 +171,7 @@ El tipo se elige a mano al crear o editar la tienda (decisión de Alfonso, v61; 
 - La nota «Se recordará para la próxima vez que lo apuntéis» indica que cambiar tienda o categoría también actualiza el producto en la despensa.
 
 ### 5.6 Editar la despensa
-- Se abre manteniendo pulsado (o con el lápiz o el clic derecho en el ordenador) un producto de la Despensa, o con el «+» para uno nuevo.
+- Se abre manteniendo pulsado (o con el lápiz o el clic derecho en el ordenador) un producto de la Despensa, o con «Añadir» de la barra para uno nuevo.
 - Hoja «Editar producto» / «Nuevo producto» con: nombre, dónde se compra, categoría y «Borrar de la despensa» (con Deshacer).
 - Si el producto está pendiente en la lista, los cambios se aplican también allí.
 - No se permiten dos productos con el mismo `nameKey`.
@@ -192,7 +194,7 @@ El tipo se elige a mano al crear o editar la tienda (decisión de Alfonso, v61; 
 - «Empezar compra» / «Terminar compra», y el modo compra.
 - Varias listas.
 - Avisos de lo que tacha o borra la otra persona. Solo se avisa de lo que **añade** (5.10).
-- Logos de marcas de supermercado. Cada tienda genérica lleva un hueco neutro (icono de tienda con borde discontinuo) donde más adelante podrá ir su logo monocromo.
+- (Logos de tienda: sí los hay, decisión de Alfonso. Mercadona, Hipercor, Lidl, Domi Vélez y Niño Manuel llevan su logo en una sola tinta; el resto, el icono que se elija.)
 
 ### 5.10 Avisos de lo que añade la otra persona
 Decisión de Alfonso (antes no había ninguno). Solo de lo que **añade la otra persona**, a la lista o a la despensa; nunca de lo que añades tú desde otro aparato, ni de lo que se tacha o se borra.
@@ -317,7 +319,8 @@ Alfonso pidió hermeticidad total (v48). Lo que hay y por qué; no lo relajes si
 - **Título del PR con la versión:** «vN: resumen corto». La descripción dice qué cambia y cómo se ha probado.
 - **Cada cambio en la web lleva versión nueva:** sube el número en `js/version.js` (`APP_VERSION` y `APP_DATE`) y el mismo número en `VERSION` de `sw.js` (`compra-vN`), y añade la entrada en `CHANGELOG.md`.
 - Los cambios que no tocan la web (documentación) no suben versión.
-- La versión se ve en Opciones y en Preferencias, debajo de «Cerrar sesión», en gris claro, para que Alfonso sepa si el iPhone tiene la última.
+- **Pruebas del intérprete:** `node --test` desde la raíz (Node 20+, sin npm; están en `tests/`). Se pasan antes de cada PR que toque `js/parser.js`, `js/data.js` o `js/util.js`, y cada fallo arreglado del intérprete añade su caso.
+- La versión se ve en Opciones, debajo de «Cerrar sesión», en gris claro, para que Alfonso sepa si el iPhone tiene la última.
 
 ## 13. Criterios de aceptación
 
@@ -327,7 +330,7 @@ Alfonso pidió hermeticidad total (v48). Lo que hay y por qué; no lo relajes si
 - [ ] «huevos» sin tienda → aparece en Mercadona, Hipercor y Lidl, y NO en Farmacia ni en Frutería.
 - [ ] «plátanos» → se guarda en «Cualquier súper» (aunque se diga «de la frutería») y aparece en Frutería y en los súper. «ibuprofeno» → Medicamentos, sale en Farmacia y no en Mercadona.
 - [ ] Una tienda sin artículos propios pendientes no sale en la barra, pero sí en Tiendas.
-- [ ] «platnos, pan de la panadería y pañales para la niña» → hoja con Plátanos (corregido), Pan en Panadería y Pañales en Lucía.
+- [ ] «platnos, pan de la panadería y pañales para la niña» → hoja con Plátanos (corregido), Pan (en «Cualquier súper», que sale en la Panadería, regla v58) y Pañales en Lucía.
 - [ ] «dos pimientos» → «Pimientos», sin cantidad en ningún sitio.
 - [ ] Tachar → la casilla se tacha en su sitio con «Deshacer», y Deshacer lo devuelve.
 - [ ] Lo tachado hoy está en «Comprado hoy». Mañana está en el Historial bajo «Ayer».

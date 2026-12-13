@@ -50,18 +50,19 @@ export async function logout() {
 }
 
 /* ---------------- Lectura en tiempo real ---------------- */
+// Una categoría que la app no conoce (escrita por una versión más nueva o a mano) se ve como «Otros».
 const ts = (v) => (v && typeof v.toMillis === "function" ? v.toMillis() : typeof v === "number" ? v : null);
 function itemFrom(d) {
   const x = d.data({ serverTimestamps: "estimate" });
   return {
-    id: d.id, productId: x.productId || null, name: x.name || "", category: x.category || "otros", storeId: x.storeId ?? null,
+    id: d.id, productId: x.productId || null, name: x.name || "", category: CAT[x.category] ? x.category : "otros", storeId: x.storeId ?? null,
     addedBy: x.addedBy || "", addedAt: ts(x.addedAt), checked: !!x.checked, checkedAt: ts(x.checkedAt), checkedBy: x.checkedBy || null,
     local: d.metadata.hasPendingWrites,
   };
 }
 function productFrom(d) {
   const x = d.data({ serverTimestamps: "estimate" });
-  return { id: d.id, name: x.name || "", nameKey: x.nameKey || nameKey(x.name), category: x.category || "otros", storeId: x.storeId ?? null, icon: x.icon ?? null, createdAt: ts(x.createdAt), createdBy: x.createdBy || null, local: d.metadata.hasPendingWrites };
+  return { id: d.id, name: x.name || "", nameKey: x.nameKey || nameKey(x.name), category: CAT[x.category] ? x.category : "otros", storeId: x.storeId ?? null, icon: x.icon ?? null, createdAt: ts(x.createdAt), createdBy: x.createdBy || null, local: d.metadata.hasPendingWrites };
 }
 function storeFrom(d) {
   const x = d.data();
@@ -155,7 +156,24 @@ export async function pruneHistory() {
 /* ---------------- Escritura ----------------
    Las escrituras no se esperan: con la caché persistente se aplican al momento en local
    (y los listeners se disparan), y se suben al servidor cuando haya conexión. */
-const fail = (e) => console.warn("Error al guardar", e);
+// Una escritura que el servidor rechaza no debe desaparecer en silencio: la app avisa (setOnFail).
+let avisoFallo = null;
+export const setOnFail = (f) => { avisoFallo = f; };
+const fail = (e, chunk) => {
+  console.warn("Error al guardar", e);
+  const n = (chunk || []).map((o) => o.data && o.data.name).find(Boolean);
+  if (avisoFallo) try { avisoFallo(n || null); } catch (x) {}
+};
+/** Los nombres se recortan al tamaño que admiten las reglas (80; tiendas, 40), en lugar de que la escritura se rechace. */
+const MAXN = { items: 80, products: 80, stores: 40 };
+function recorta(o) {
+  const max = MAXN[o.col], n = o.data && o.data.name;
+  if (!max || typeof n !== "string" || n.length <= max) return o;
+  const name = n.slice(0, max).trim();
+  const data = { ...o.data, name };
+  if ("nameKey" in data) data.nameKey = nameKey(name);
+  return { ...o, data };
+}
 // Las escrituras se pueden preparar antes de que Firebase esté listo (arranque instantáneo):
 // las fechas van como marcas y se convierten al escribir; el lote espera a que haya sesión.
 const T = (ms) => ({ __ts: ms });
@@ -178,6 +196,7 @@ export const newId = () => { const a = crypto.getRandomValues(new Uint8Array(20)
 /** Lote de operaciones: ops = [{op:"set"|"update"|"delete", col, id, data}] */
 /** Devuelve una promesa que dice si se ha guardado todo (true) o no (false). */
 export function batch(ops) {
+  ops = ops.map(recorta);
   return ready.then(() => {
     const commits = [];
     for (let i = 0; i < ops.length; i += 450) {
@@ -202,7 +221,7 @@ export function batch(ops) {
           }));
           return false;
         }
-        fail(e);
+        fail(e, chunk);
         return false;
       }));
     }

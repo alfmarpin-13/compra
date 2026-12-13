@@ -1,6 +1,16 @@
 # Historial de versiones
 
-La versión de la app se ve en Preferencias, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
+La versión de la app se ve en Opciones, debajo de «Cerrar sesión». Cada versión llega a `main` mediante un PR con el número en el título.
+
+## v79 · 13/12/2026
+- Al añadir escribiendo, lo escrito se borra también cuando se apunta directamente (con la flecha o con Intro); antes se quedaba y lo siguiente se pegaba detrás.
+- «Papel de horno» o «pizza al horno» ya no se apuntan en la Panadería: la tienda solo cuenta al final y con «de/del/en», y «horno» necesita artículo («pan del horno»). Si lo que escribes es tal cual un producto de la despensa, gana el producto.
+- Mejores categorías para lo nuevo: «yogur de fresa» y «leche de almendras» van a Lácteos, «zumo de naranja» a Bebidas, «sardinas en lata» a Conservas, «cacao» a Café e infusiones y «toallitas desmaquillantes» a Higiene.
+- Renombrar un artículo con el nombre de otro producto de la despensa ya no le cambia la categoría a ese producto; si ya estaba en la lista, avisa en lugar de duplicarlo.
+- Nombres de 80 caracteres como mucho (tiendas, 40); un nombre sin letras avisa «Escribe un nombre con letras», y si algo no se puede guardar, sale un aviso en lugar de desaparecer sin más.
+- Un producto con una categoría desconocida se ve en «Otros» y ya no rompe la hoja «Esto es lo que he entendido».
+- Despensa vacía: «También puedes añadir productos con «Añadir»».
+- Pruebas automáticas del intérprete en `tests/` (`node --test`).
 
 ## v78 · 04/12/2026
 - Mientras escribes, lo que ya está apuntado y coincide sale arriba como «Ya en la lista» (en la Despensa, «Ya en la despensa»), con un check, aunque lo escribas con alguna falta. Así no se apunta dos veces con otro nombre. Si lo tocas, avisa y borra lo escrito.
